@@ -11,8 +11,8 @@ const english = computed(() => lang.value === 'en-US');
 const prefix = computed(() => (english.value ? '/en' : ''));
 
 const sections = {
-  guide: { zh: '指南', en: 'Guide', path: '/guide/introduction' },
-  design: { zh: '设计', en: 'Design', path: '/design/sw-comparison' },
+  guide: { zh: '指南', en: 'Guide', path: '/guide/' },
+  design: { zh: '设计', en: 'Design', path: '/design/' },
   experience: { zh: '开发经验', en: 'Dev experience', path: '/experience/' },
   api: { zh: 'API', en: 'API', path: '/reference/' },
   reference: { zh: 'API', en: 'API', path: '/reference/' },

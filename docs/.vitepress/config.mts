@@ -148,7 +148,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { docVersion?: string
 
 function zhNav(): DefaultTheme.NavItem[] {
   return [
-    { text: '指南', link: '/guide/introduction', activeMatch: '/guide/' },
+    { text: '指南', link: '/guide/', activeMatch: '/guide/' },
     {
       text: '深入',
       items: [
@@ -165,7 +165,7 @@ function zhNav(): DefaultTheme.NavItem[] {
 
 function enNav(): DefaultTheme.NavItem[] {
   return [
-    { text: 'Guide', link: '/en/guide/introduction', activeMatch: '/en/guide/' },
+    { text: 'Guide', link: '/en/guide/', activeMatch: '/en/guide/' },
     {
       text: 'Deep Dive',
       items: [
@@ -201,6 +201,7 @@ function zhSidebar() {
       {
         text: '设计文档',
         items: [
+          { text: '设计导览', link: '/design/' },
           { text: '工作原理', link: '/design/architecture' },
           { text: 'SW 资源回退对比', link: '/design/sw-comparison' },
         ],
@@ -232,6 +233,7 @@ function enSidebar() {
       {
         text: 'Design Docs',
         items: [
+          { text: 'Design overview', link: '/en/design/' },
           { text: 'How it works', link: '/en/design/architecture' },
           { text: 'SW Fallback Comparison', link: '/en/design/sw-comparison' },
         ],
@@ -254,6 +256,7 @@ function guideSidebar(locale: 'zh' | 'en') {
   });
   return [
     group('开始使用', 'Getting started', [
+      ['', '指南导览', 'Guide overview'],
       ['introduction', '简介', 'Introduction'],
       ['coverage', '覆盖范围与限制', 'Coverage and limits'],
       ['compatibility', '兼容性', 'Compatibility'],

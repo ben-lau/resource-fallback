@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { resolve, relative, join, extname, sep } from 'node:path';
+import { resolve, relative, join, dirname, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
@@ -35,6 +35,13 @@ for (const path of await files(dist, '.html')) {
     ),
   });
   dom.window.close();
+}
+
+// A section can contain valid articles without a page at the section URL.
+for (const directory of new Set([...pages.keys()].map(dirname))) {
+  if (!pages.has(join(directory, 'index.html'))) {
+    errors.push(`${relative(dist, directory).split(sep).join('/')}/: missing directory index`);
+  }
 }
 
 const available = new Set(await files(dist, ''));

@@ -110,11 +110,44 @@ try {
   const page = await context.newPage();
   page.on('pageerror', (error) => report.failures.push(error.message));
 
+  for (const locale of ['', 'en/']) {
+    for (const section of ['guide', 'design', 'experience', 'reference', 'api']) {
+      const url = server.url + locale + section;
+      const response = await page.goto(url + '?from=bookmark');
+      expect(response.status(), url).toBe(200);
+      await expect(page).toHaveURL(url + '/?from=bookmark');
+      await expect(page.locator('.vp-doc h1')).toBeVisible();
+      const title = await page.title();
+      const reload = await page.reload();
+      expect(reload.status(), url).toBe(200);
+      await expect(page).toHaveTitle(title);
+      await page.locator('.rf-language').click();
+      await expect(page).toHaveURL(server.url + (locale ? '' : 'en/') + section + '/');
+      await expect(page.locator('html')).toHaveAttribute('lang', locale ? 'zh-CN' : 'en-US');
+      await expect(page.locator('.vp-doc h1')).toBeVisible();
+    }
+    for (const article of ['guide/introduction', 'design/architecture']) {
+      const [section, name] = article.split('/');
+      const url = server.url + locale + section + '/';
+      await page.goto(server.url + locale + article);
+      await page.locator('.rf-crumbs a').last().click();
+      await expect(page).toHaveURL(url);
+      await page.locator(`.vp-doc a[href*="/${name}"]`).first().click();
+      await expect(page).toHaveURL(new RegExp('/' + article + '(#.*)?$'));
+    }
+  }
+  expect((await page.request.get(server.url + 'guide/missing-page')).status()).toBe(404);
+  report.interactions.push('Section URLs, reloads, locale switches and article breadcrumbs');
+
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     for (const route of [
       '',
       'en/',
+      'guide/',
+      'en/guide/',
+      'design/',
+      'en/design/',
       'guide/recovery-lab',
       'en/guide/recovery-lab',
       'experience/evolution',
