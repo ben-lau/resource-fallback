@@ -30,11 +30,35 @@ const shots = computed(() =>
 );
 const shot = computed(() => shots.value[current.value]);
 const total = computed(() => shots.value.length);
+// Show the same leaf and curl as the book. Close-ups keep adjacent retries distinct.
+function still({ kind, attempt }: Frame) {
+  switch (kind) {
+    case 'script':
+      return 'above.jpg';
+    case 'retry':
+      return 'page-' + (attempt === 1 ? 3 : 4) + '.webp';
+    case 'fallback':
+      return 'page-5.webp';
+    case 'ready':
+      return 'page-9.webp';
+    case 'success':
+      return 'below.jpg';
+    case 'end':
+    case 'failed':
+      return 'page-0.webp';
+    default:
+      return 'page-2.webp';
+  }
+}
 const note = computed(() =>
   f.value.kind === 'retry' && f.value.site === 0
     ? t(
-        '浏览器 ' + pad(props.row + 1) + ' 等待 ' + props.wait + ' ms 后重试，仍未加载成功。',
-        'Browser ' + pad(props.row + 1) + ' waited ' + props.wait + ' ms. The retry failed.',
+        '浏览器 ' + pad(props.row + 1) + ' 等待 ' + props.wait + ' ms 后重试主 CDN。',
+        'Browser ' +
+          pad(props.row + 1) +
+          ' waited ' +
+          props.wait +
+          ' ms before retrying the primary CDN.',
       )
     : shot.value.note,
 );
@@ -218,6 +242,7 @@ defineExpose({ explain });
           :aria-valuenow="current + 1"
           :aria-valuetext="shot.headline + ' ' + note"
           :style="{ '--steps': total }"
+          :class="{ long: total >= 9, landed: !compare && cursor >= total - 0.02 }"
           @keydown="key"
           @pointerdown="begin"
           @pointermove="move"
@@ -231,21 +256,12 @@ defineExpose({ explain });
               :key="n"
               :class="['shot', { here: n === current }]"
               :data-kind="item.kind"
+              :data-attempt="item.attempt"
             >
               <span
                 class="still"
                 aria-hidden="true"
-                :style="{
-                  backgroundImage:
-                    'url(' +
-                    withBase(
-                      '/tide/' +
-                        (['ready', 'success'].includes(item.kind) ? 'below' : 'above') +
-                        '.jpg',
-                    ) +
-                    ')',
-                  backgroundPosition: '60% ' + ((n * 27) % 84) + '%',
-                }"
+                :style="{ backgroundImage: 'url(' + withBase('/tide/' + still(item)) + ')' }"
               ></span>
               <b>{{ item.title }}<Mark :name="item.icon" /></b><small>{{ item.code }}</small>
             </div>

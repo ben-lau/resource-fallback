@@ -316,8 +316,13 @@ try {
   await page.locator('#defaultMode').click();
   await expect(stage).toHaveAttribute('data-kind', 'miss');
   await page.locator('#explode').click();
+  await expect(page.locator('.graph-foot strong')).toHaveText('9 / 32');
+  await expect(page.locator('.peak-window')).toBeVisible();
+  await page.locator('#adjust .gold').click();
+  await expect(page.locator('#plot .scan')).toBeVisible();
   await page.locator('#jitter').click();
   await expect(page.locator('.graph-foot strong')).toHaveText('32 / 32');
+  await expect(page.locator('.peak-time')).toHaveText('875–925 ms');
   await page.locator('#counts button').last().click();
   await expect(strip).toHaveAttribute('aria-valuemax', '8');
   await page.locator('#plot').press('ArrowRight');
@@ -468,6 +473,8 @@ try {
   await reducedPage.locator('.rf-phone-top a[href$="#pulse"]').click();
   await expect(reducedPage.locator('.VPNavScreen')).toBeHidden();
   await expect(reducedPage.locator('#plot')).toBeInViewport();
+  await reducedPage.getByRole('button', { name: '查看峰值' }).click();
+  await expect(reducedPage.locator('#plot .probe')).toContainText('9 次');
   const track = reducedPage.locator('#timeline');
   await track.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const bounds = await track.boundingBox();

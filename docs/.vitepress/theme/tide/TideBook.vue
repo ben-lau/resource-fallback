@@ -32,12 +32,12 @@ const tag = computed(() => {
   const name = siteNames(props.en)[i];
   return {
     script: t('等待样式', 'Waiting for CSS'),
-    miss: t('CSS 加载失败', 'CSS failed'),
-    retry: t('重试 ', 'Retry ') + a + ' / ' + props.max,
+    miss: t('CSS 首次加载失败', 'First request failed'),
+    retry: name + t(' · 重试 ', ' · Retry ') + a + ' / ' + props.max,
     fallback: i === 1 ? t('切换备用站', 'Try backup') : t('切换源站', 'Try origin'),
     ready: t('样式已加载', 'CSS loaded'),
     end: t('重试已用尽', 'Exhausted'),
-    success: i ? name + t(' 加载成功', ' loaded') : t('主 CDN 加载成功', 'Primary loaded'),
+    success: name + t(' 加载成功', ' loaded'),
     failed: t('翻页失败', 'Turn failed'),
   }[kind];
 });
@@ -344,7 +344,26 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div id="art" role="group" :aria-label="t('《潮汐》翻页实验', 'Tide photo journal')">
+  <div
+    id="art"
+    :class="{ submerged: complete, drifting: ambient && !reduced && !compare }"
+    role="group"
+    :aria-label="t('《潮汐》翻页实验', 'Tide photo journal')"
+  >
+    <div class="swell" aria-hidden="true">
+      <svg viewBox="0 0 1000 500" fill="none" stroke="currentColor" preserveAspectRatio="none">
+        <path
+          v-for="n in 18"
+          :key="n"
+          :d="`M-20 ${245 + n * 11} C 170 ${420 + n * 6} 213 ${68 + n * 12} 459 ${249 + n * 8} S 823 ${367 - n * 13} 1030 ${128 + n * 10}`"
+        />
+        <path
+          v-for="n in 7"
+          :key="'wake' + n"
+          :d="`M-20 ${391 - n * 13} C 180 ${140 + n * 19} 345 ${439 - n * 7} 615 ${310 - n * 14} S 902 ${327 - n * 8} 1030 ${260 - n * 18}`"
+        />
+      </svg>
+    </div>
     <div id="folio" :data-kind="frame.kind" :data-held="held">
       <button
         id="pageTurn"
@@ -395,7 +414,7 @@ onBeforeUnmount(() => {
                   ? 'right'
                   : 'close'
           "
-        />{{ tag }}
+        /><span :key="tag">{{ tag }}</span>
       </button>
       <div class="folioCaption">
         <button

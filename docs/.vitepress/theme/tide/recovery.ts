@@ -162,10 +162,15 @@ export function timings(opts: Settings, row: number, jitter = opts.jitter) {
 export function busiestWindow(rows: number[][]) {
   const times = rows.map((row) => row[row.length - 1]).sort((a, b) => a - b);
   let start = 0,
-    peak = 0;
+    peak = { from: 0, count: 0 };
   for (let end = 0; end < times.length; end++) {
     while (times[end] - times[start] >= 50) start++;
-    peak = Math.max(peak, end - start + 1);
+    const count = end - start + 1;
+    if (count > peak.count) {
+      // Times are integer milliseconds. Center a half-open 50 ms band on the cluster.
+      const from = Math.max(0, Math.floor((times[start] + times[end] - 49) / 2));
+      peak = { from, count };
+    }
   }
   return peak;
 }

@@ -70,7 +70,7 @@ const heading = computed(() => {
       '.',
     ];
   if (sites.value[0])
-    return [t('主 CDN 正常，', 'CDN online,'), t('直接翻到下页', 'one request'), '.'];
+    return [t('主 CDN 在线，', 'CDN online,'), t('直接翻到下页', 'one request'), '.'];
   if (sites.value[1])
     return [
       t('主 CDN 失联，', 'CDN down.'),
@@ -79,12 +79,12 @@ const heading = computed(() => {
     ];
   if (sites.value[2])
     return [
-      t('两个 CDN 失联，', 'CDNs down.'),
-      ok ? t('从源站翻页', 'Origin wins') : t('还能翻页吗', 'Turn the page'),
+      t('双 CDN 失联，', 'CDNs down.'),
+      ok ? t('源站接力成功', 'Via origin') : t('还能翻页吗', 'Turn the page'),
       ok ? '.' : '?',
     ];
   return [
-    t('所有站点失联，', 'All offline.'),
+    t('全部站点失联，', 'All offline.'),
     failed ? t('停在这一页', 'Still here') : t('这页怎么办', 'What now'),
     failed ? '.' : '?',
   ];
@@ -105,21 +105,24 @@ const subline = computed(() => {
       );
     case 'retry':
       return t(
-        '正在重试' + names.value[current.value.site] + '。不用再翻一次。',
+        names.value[current.value.site] + ' 暂未响应，正在同址重试。',
         'Retrying the same address. No second turn needed.',
       );
     case 'fallback':
       return t(
-        '切换到' + names.value[current.value.site] + '，刚才那次翻页还在等。',
+        '切换到' + names.value[current.value.site] + '，继续加载同一份样式。',
         'Switching hosts while the same page turn waits.',
       );
     case 'ready':
       return t(
-        '样式已到，加载器还在等最后一条通知。',
+        '样式已到，正在通知原来的加载器。',
         'Styles loaded. The original link is still waiting.',
       );
     case 'success':
-      return t('主站首次加载成功，翻页不需要重试。', 'The first request worked without retries.');
+      return t(
+        '主 CDN 首次请求成功，无需重试。',
+        'The first CSS request succeeded. No retries needed.',
+      );
     case 'failed':
       return t(
         current.value.attempt + ' 次请求都失败了。打开一个站点，再试一次。',
@@ -347,6 +350,7 @@ watch(en, pause);
       id="reel"
       ref="reel"
       :class="{ unprotected: compare }"
+      :data-step="kind"
       :aria-label="t('故障分镜', 'Failure timeline')"
     >
       <div class="land wide">
@@ -368,12 +372,17 @@ watch(en, pause);
                 'Resource retries and CDN fallback for Vite and Webpack.',
               )
             }}<br />
-            <span v-if="kind === 'success' && current.site && !compare" id="lineTide"
-              >{{ t('你只翻了 ', 'You turned ') }}<b>1</b
-              >{{ t(' 次，浏览器为这份样式发了 ', ' page. The browser made ')
-              }}<b>{{ current.attempt }}</b
-              >{{ t(' 次请求。', ' CSS requests.') }}</span
-            >
+            <span v-if="kind === 'success' && current.site && !compare" id="lineTide">
+              <template v-if="en"
+                >One turn, <b>{{ current.attempt }}</b> CSS requests. Served by the
+                {{ current.site === 1 ? 'backup CDN' : 'origin' }}.</template
+              >
+              <template v-else
+                >第 <b>{{ current.attempt }}</b> 次请求命中{{
+                  names[current.site]
+                }}。你只翻了一次页。</template
+              >
+            </span>
             <span v-else>{{ subline }}</span>
           </p>
           <div
@@ -387,9 +396,20 @@ watch(en, pause);
               role="switch"
               :aria-checked="sites[i]"
               :aria-label="name + t(' 可用', ' available')"
+              :title="
+                name +
+                (sites[i]
+                  ? t(' 在线，点击模拟故障', ' is online. Click to simulate an outage.')
+                  : t(' 离线，点击恢复', ' is offline. Click to restore.'))
+              "
+              :class="{
+                checking: playing && current.site === i,
+                served: kind === 'success' && current.site === i,
+                passed: current.site >= i,
+              }"
               @click="toggle(i)"
             >
-              <i></i>{{ name }}
+              <i><Mark :name="sites[i] ? 'check' : 'close'" /></i>{{ name }}
             </button>
           </div>
           <div class="levers">

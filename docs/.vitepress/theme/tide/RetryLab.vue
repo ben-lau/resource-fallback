@@ -20,6 +20,8 @@ const rows = computed(() => Array.from({ length: 32 }, (_, n) => timings(props.s
 const sample = computed(() => rows.value[props.row]);
 const range = computed(() => reference.value.at(-1)! * 1.28);
 const peak = computed(() => busiestWindow(rows.value));
+// A 50 ms interval can be wider than the empty space after the final retry.
+const peakStart = computed(() => Math.min(peak.value.from, Math.floor(range.value) - 50));
 const hits = computed(
   () =>
     rows.value.filter((r) => r.some((n) => n > 0 && n >= hover.value && n < hover.value + 50))
@@ -37,7 +39,7 @@ watch(
 function choose(e: PointerEvent) {
   const box = plot.value!.getBoundingClientRect();
   const time = clamp((e.clientX - box.left) / box.width) * range.value;
-  hover.value = Math.max(0, Math.round(time) - 25);
+  hover.value = clamp(Math.round(time) - 25, 0, Math.floor(range.value) - 50);
   if (e.buttons !== 1 && e.type !== 'pointerdown') return;
   const y = clamp(Math.round(((e.clientY - box.top) * 31) / box.height), 0, 31);
   emit('select', y);
@@ -66,6 +68,11 @@ let timer: number,
   animation: Animation[] = [];
 function replay() {
   clearTimeout(timer);
+  if (props.reduced) {
+    hover.value = peakStart.value;
+    plot.value?.focus({ preventScroll: true });
+    return;
+  }
   sweep.value = false;
   timer = window.setTimeout(() => {
     sweep.value = true;
@@ -145,7 +152,7 @@ defineExpose({ fly });
           ><i></i><b>{{ settings.jitter ? t('开', 'On') : t('关', 'Off') }}</b>
         </button>
       </div>
-      <div class="graph">
+      <div class="graph" :class="{ sweeping: sweep, aligned: !settings.jitter }">
         <div class="graph-head">
           <b>{{ t('浏览器', 'Browser') }} {{ pad(row + 1) }}</b>
           <div class="row-times">
@@ -175,6 +182,7 @@ defineExpose({ fly });
           @pointerdown="choose"
           @pointermove="choose"
           @pointerleave="hover = -1"
+          @blur="hover = -1"
         >
           <div
             v-for="(time, k) in reference"
@@ -187,6 +195,12 @@ defineExpose({ fly });
               >{{ k || '' }}<small :data-time="time">{{ time }} ms</small></b
             >
           </div>
+          <div
+            v-if="hover < 0 && !sweep"
+            class="peak-window"
+            aria-hidden="true"
+            :style="{ left: left(peakStart), width: left(50) }"
+          ></div>
           <span v-for="tick in ticks" :key="tick" class="rf-tick" :style="{ left: left(tick) }">{{
             tick
           }}</span>
@@ -205,7 +219,7 @@ defineExpose({ fly });
               :key="k"
               class="rf-dot"
               :class="{ highlight: n === row && active === k }"
-              :style="{ left: left(time) }"
+              :style="{ left: left(time), '--arrival': (time / range) * 2300 + 'ms' }"
               :data-step="k"
             ></i>
           </div>
@@ -220,13 +234,14 @@ defineExpose({ fly });
           <div v-if="sweep" class="scan"></div>
         </div>
         <div class="graph-foot">
-          <span
-            >{{
+          <span>
+            <b class="peak-time">{{ peakStart }}–{{ peakStart + 50 }} ms</b>
+            {{
               t(
                 '第 ' + settings.max + ' 轮最密集的 50 ms 内，',
                 'Peak 50 ms in round ' + settings.max + ' · ',
               )
-            }}<strong>{{ peak }} / 32</strong>
+            }}<strong>{{ peak.count }} / 32</strong>
             {{ t('个浏览器发起重试。', 'browsers retry.') }}</span
           ><span>{{
             t('模拟退避等待，忽略网络耗时', 'Backoff only · excludes network time')
@@ -235,7 +250,9 @@ defineExpose({ fly });
       </div>
       <div id="adjust">
         <button class="gold" @click="replay">
-          <Mark name="play" />{{ t('重播节拍', 'Replay') }}
+          <Mark :name="reduced ? 'up' : 'play'" />{{
+            reduced ? t('查看峰值', 'Inspect peak') : t('重播节拍', 'Replay')
+          }}
         </button>
         <button
           class="text-link"

@@ -27,7 +27,7 @@
 .tide h2 {
   font-size: clamp(42px, 4.8vw, 80px);
   font-weight: 720;
-  letter-spacing: -0.063em;
+  letter-spacing: -0.032em;
   line-height: 1.18;
 }
 .tide h2 span {
@@ -76,10 +76,44 @@
   transform: translateX(28px);
 }
 .tide .graph {
+  --band: var(--gold);
   background: var(--deep);
+  box-shadow:
+    0 10px 24px -18px #071d402e,
+    0 2px 4px #0a173406;
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 0 24px;
+}
+.tide .graph.aligned {
+  --band: var(--peach);
+}
+.tide .peak-time {
+  font: 12px var(--mono);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  margin-right: 10px;
+}
+.tide .peak-time::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 12px;
+  vertical-align: -1px;
+  margin-right: 7px;
+  background: color-mix(in srgb, var(--band) 20%, transparent);
+  border-inline: 1px solid var(--band);
+}
+.tide .peak-window {
+  position: absolute;
+  top: -9px;
+  bottom: -9px;
+  pointer-events: none;
+  transition:
+    left 0.45s cubic-bezier(0.24, 0.83, 0.19, 1),
+    width 0.3s;
+  border-inline: 1px solid color-mix(in srgb, var(--band) 47%, transparent);
+  background: color-mix(in srgb, var(--band) 9%, transparent);
 }
 .tide .graph-head,
 .tide .graph-foot {
@@ -108,6 +142,7 @@
   gap: 4px;
 }
 .tide .graph-foot strong {
+  color: var(--band);
   font-size: 16px;
 }
 .tide .row-times {
@@ -241,6 +276,22 @@
   padding: 5px 8px;
   font: 12px var(--mono);
 }
+.tide .sweeping .rf-dot {
+  animation: rf-arrival 0.34s ease-out var(--arrival) backwards;
+}
+@keyframes rf-arrival {
+  0% {
+    opacity: 0.17;
+    scale: 0.85;
+  }
+  25% {
+    opacity: 1;
+    scale: 1.7;
+  }
+  100% {
+    scale: 1;
+  }
+}
 .tide .scan {
   position: absolute;
   top: -6px;
@@ -339,6 +390,7 @@
 }
 .tide .snippet {
   background: var(--deep);
+  box-shadow: 0 10px 24px -18px #071d402e;
   border: 1px solid var(--line);
   border-radius: 14px;
   min-width: 0;
@@ -352,6 +404,10 @@
   font-size: 14px;
   border-bottom: 1px solid var(--line);
   gap: 12px;
+}
+.tide .snippet > div:first-child {
+  border-radius: 14px 14px 0 0;
+  background: color-mix(in srgb, var(--gold) 4%, transparent);
 }
 .tide .snippet button {
   display: flex;
@@ -407,6 +463,12 @@
 }
 .tide .reading-paths a:hover strong {
   color: var(--gold);
+}
+.tide .reading-paths a svg {
+  transition: transform 0.25s;
+}
+.tide .reading-paths a:hover svg {
+  transform: translate(3px, -3px);
 }
 @media (max-width: 1020px) {
   .tide .start-grid {
@@ -471,10 +533,7 @@
   .tide #jitter span {
     display: none;
   }
-  .tide #jitter:before {
-    content: 'jitter';
-    font: 12px var(--mono);
-  }
+
   .tide .graph {
     padding: 0 12px;
     border-radius: 12px;
@@ -540,8 +599,12 @@
     line-height: 1.6;
     padding: 10px 0;
   }
-  .tide .graph-foot span {
+  .tide .graph-foot span,
+  .tide .peak-time {
     display: block;
+  }
+  .tide .peak-time {
+    margin: 3px 0 6px;
   }
   .tide .graph-foot strong {
     font-size: 13px;
@@ -621,9 +684,7 @@
   .tide.english .pulse-head h2 {
     font-size: 6.2vw;
   }
-  .tide.english #jitter:before {
-    display: none;
-  }
+
   .tide.english #counts {
     font-size: 12px;
   }
