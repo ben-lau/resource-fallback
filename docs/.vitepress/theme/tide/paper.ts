@@ -60,7 +60,9 @@ export function pressBook(target: HTMLCanvasElement, sheets: HTMLCanvasElement[]
    xy.y*=1.+.014*pos.z;
    if(pos.z>.865){xy*=1.009;}
   }
-  z+=crown(xy.x);
+  // The gutter belongs to the bound edge, not to the space above the spine.
+  // On a turning leaf use the same unfolded coordinate as the printed shading.
+  z+=crown(leaf==2 ? paper.x : xy.x);
   vec3 point=vec3(xy,z);
   float lift=sin(pi*smoothstep(.49,.90,p));
   point.yz=rot(-.326+.021*tilt.y+.20*lift)*point.yz;
