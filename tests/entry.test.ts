@@ -122,6 +122,31 @@ describe('entry (install)', () => {
     }
   });
 
+  it('identifies malformed external config JSON and supports manual installation afterward', async () => {
+    const config = document.createElement('script');
+    config.id = 'invalid-config';
+    config.type = 'application/json';
+    config.textContent = '{"rules":';
+    document.head.append(config);
+
+    const script = document.createElement('script');
+    script.dataset.rfConfig = config.id;
+    const currentScript = vi.spyOn(document, 'currentScript', 'get').mockReturnValue(script);
+    try {
+      vi.resetModules();
+      await expect(import('../packages/core/src/runtime/entry')).rejects.toMatchObject({
+        message: '[resource-fallback] invalid JSON in external runtime config #invalid-config',
+        cause: expect.any(SyntaxError),
+      });
+      const runtime = Reflect.get(window, '__RF__') as RfGlobal;
+      expect(runtime.installed).toBe(false);
+      runtime.install({ rules: [{ base: cdn1, urls: [cdn2] }] });
+      expect(runtime.installed).toBe(true);
+    } finally {
+      currentScript.mockRestore();
+    }
+  });
+
   it('exposes a private coordinator bridge for build adapters', async () => {
     install({
       rules: [{ base: cdn1, urls: [cdn1] }],

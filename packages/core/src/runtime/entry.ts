@@ -214,6 +214,14 @@ if (runtime && !runtime.installed) {
     if (!(config instanceof HTMLScriptElement) || config.type !== 'application/json') {
       throw rfError(`missing external runtime config #${configId}`);
     }
-    runtime.install(JSON.parse(config.textContent ?? ''));
+    let options: InstallOptions;
+    try {
+      options = JSON.parse(config.textContent ?? '') as InstallOptions;
+    } catch (cause) {
+      throw Object.assign(rfError(`invalid JSON in external runtime config #${configId}`), {
+        cause,
+      });
+    }
+    runtime.install(options);
   }
 }
