@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { BuildInjectedTagsOptions, HtmlTag, PluginOptions, RuntimeConfig } from './types';
 import { normalizeFallbackRules } from './runtime/utils';
+
+const EXTERNAL_RUNTIME_FILE = '__rf/runtime.js';
 
 export type {
   CircuitOptions,
@@ -153,18 +156,19 @@ export function buildInjectedTags(opts: BuildInjectedTagsOptions): HtmlTag[] {
   if (opts.nonce) scriptAttrs.nonce = opts.nonce;
 
   if (opts.externalRuntime) {
-    const src = opts.externalRuntimePath || '/__rf/runtime.js';
+    const src = opts.externalRuntimePath || `/${EXTERNAL_RUNTIME_FILE}`;
+    const configId = '__rf_config__';
     tags.push({
       tagName: 'script',
       voidTag: false,
-      attributes: { ...scriptAttrs, src },
-      innerHTML: '',
+      attributes: { ...scriptAttrs, id: configId, type: 'application/json' },
+      innerHTML: serialiseConfig(runtimeConfig),
     });
     tags.push({
       tagName: 'script',
       voidTag: false,
-      attributes: { ...scriptAttrs },
-      innerHTML: `window.__RF__&&window.__RF__.install(${serialiseConfig(runtimeConfig)})`,
+      attributes: { ...scriptAttrs, src, 'data-rf-config': configId },
+      innerHTML: '',
     });
   } else {
     tags.push({
@@ -178,17 +182,48 @@ export function buildInjectedTags(opts: BuildInjectedTagsOptions): HtmlTag[] {
   return tags;
 }
 
+/** @internal Resolves the emitted asset and its HTML URL for the bundler plugins. */
+export function getExternalRuntimeAsset(
+  options: Pick<PluginOptions, 'externalRuntime' | 'externalRuntimePath'>,
+):
+  | {
+      fileName: string;
+      source: string;
+      url(base: string, htmlFileName: string, outputDirectory?: string): string;
+    }
+  | undefined {
+  if (!options.externalRuntime || options.externalRuntimePath) return;
+
+  const source = getRuntimeCode();
+  const hash = createHash('sha256').update(source).digest('hex').slice(0, 12);
+  const fileName = `__rf/runtime.${hash}.js`;
+  return {
+    fileName,
+    source,
+    url(base, htmlFileName, outputDirectory = '/') {
+      if (base.startsWith('/') && !base.startsWith('//')) {
+        return joinAssetPrefix(base, fileName);
+      }
+      // Resolve from the HTML when the app's asset base is relative or on a CDN.
+      const output = posix.join('/', outputDirectory.replace(/\\/g, '/'));
+      const html = posix.join(output, htmlFileName.replace(/\\/g, '/'));
+      const relative = posix.relative(posix.dirname(html), posix.join(output, fileName));
+      return relative.startsWith('../') ? relative : `./${relative}`;
+    },
+  };
+}
+
 /**
- * 将运行时配置序列化为可嵌入页面的 JS 对象字面量。
+ * 将运行时配置序列化为可安全嵌入 `<script>` 的 JSON。
  * 序列化前会规范化 `rules[].base` / `urls` 的尾斜杠。
  */
 export function serialiseConfig(
   cfg: RuntimeConfig & { webpackChunkLoadingGlobals?: string[] },
 ): string {
-  return stringify({
+  return stringifyConfigData({
     ...cfg,
     rules: normalizeFallbackRules(cfg.rules),
-  });
+  }).replace(/</g, '\\u003c');
 }
 
 /**
@@ -236,20 +271,20 @@ function safeOrigin(url: string): string | null {
   }
 }
 
-function stringify(value: unknown): string {
+function stringifyConfigData(value: unknown): string {
   if (Array.isArray(value)) {
-    return '[' + value.map(stringify).join(',') + ']';
+    return '[' + Array.from(value, stringifyConfigData).join(',') + ']';
   }
   if (value && typeof value === 'object') {
+    // Serialize data fields without invoking user-defined toJSON methods.
     const obj = value as Record<string, unknown>;
     const parts: string[] = [];
-    for (const k of Object.keys(obj)) {
-      const v = obj[k];
-      if (typeof v === 'function') continue; // hooks 必须在运行时绑定
-      if (v === undefined) continue;
-      parts.push(JSON.stringify(k) + ':' + stringify(v));
+    for (const key of Object.keys(obj)) {
+      const field = obj[key];
+      if (typeof field === 'function' || field === undefined) continue;
+      parts.push(JSON.stringify(key) + ':' + stringifyConfigData(field));
     }
     return '{' + parts.join(',') + '}';
   }
-  return JSON.stringify(value).replace(/</g, '\\x3c');
+  return JSON.stringify(value) ?? 'null';
 }

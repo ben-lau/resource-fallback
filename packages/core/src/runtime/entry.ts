@@ -1,3 +1,4 @@
+import { rfError } from '../error';
 import { compileRuntimeConfig } from '../internal/config';
 import {
   createRecoveryCoordinator,
@@ -204,7 +205,15 @@ function joinAssetPrefix(prefix: string, filename: string): string {
   return `${prefix}${separator}${name}`;
 }
 
-// 让 install 函数在 IIFE 运行时即可访问——即使嵌入的 `install(...)` 调用
-// 尚未执行（该调用来自插件添加的兄弟表达式）。
-// 非浏览器环境下 ensureGlobal() 直接返回 null，无副作用。
-ensureGlobal();
+// Expose the manual installer and initialize parser-inserted external runtimes.
+const runtime = ensureGlobal();
+if (runtime && !runtime.installed) {
+  const configId = document.currentScript?.getAttribute('data-rf-config');
+  if (configId) {
+    const config = document.getElementById(configId);
+    if (!(config instanceof HTMLScriptElement) || config.type !== 'application/json') {
+      throw rfError(`missing external runtime config #${configId}`);
+    }
+    runtime.install(JSON.parse(config.textContent ?? ''));
+  }
+}

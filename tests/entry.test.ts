@@ -84,6 +84,44 @@ describe('entry (install)', () => {
     expect((g as RfGlobal & { resolver?: unknown }).resolver).toBeUndefined();
   });
 
+  it('installs from the JSON referenced by the external script', async () => {
+    const config = document.createElement('script');
+    config.id = 'page-config';
+    config.type = 'application/json';
+    config.textContent = JSON.stringify({ rules: [{ base: cdn1, urls: [cdn2] }] });
+    document.head.append(config);
+
+    const script = document.createElement('script');
+    script.dataset.rfConfig = config.id;
+    const currentScript = vi.spyOn(document, 'currentScript', 'get').mockReturnValue(script);
+    try {
+      vi.resetModules();
+      await import('../packages/core/src/runtime/entry');
+      expect(getGlobal().installed).toBe(true);
+      expect(getGlobal().url('entry.js')).toBe(`${cdn1}entry.js`);
+    } finally {
+      currentScript.mockRestore();
+    }
+  });
+
+  it('reports a missing external config and leaves the installer available', async () => {
+    const script = document.createElement('script');
+    script.dataset.rfConfig = 'missing-config';
+    const currentScript = vi.spyOn(document, 'currentScript', 'get').mockReturnValue(script);
+    try {
+      vi.resetModules();
+      await expect(import('../packages/core/src/runtime/entry')).rejects.toThrow(
+        'missing external runtime config #missing-config',
+      );
+      expect(Reflect.get(window, '__RF__')).toMatchObject({
+        installed: false,
+        install: expect.any(Function),
+      });
+    } finally {
+      currentScript.mockRestore();
+    }
+  });
+
   it('exposes a private coordinator bridge for build adapters', async () => {
     install({
       rules: [{ base: cdn1, urls: [cdn1] }],

@@ -7,6 +7,7 @@ import {
   buildInjectedTags,
   buildServiceWorkerAssets,
   ensureTrailingSlash,
+  getExternalRuntimeAsset,
   getServiceWorkerCode,
   inferResourceFallbackAssetType,
   joinAssetPrefix,
@@ -33,6 +34,7 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
 
   let shouldRewriteUrls = false;
   let base = '/';
+  let runtimeAsset: ReturnType<typeof getExternalRuntimeAsset>;
   const serviceWorkers = new WeakMap<
     OutputBundleLike,
     NonNullable<ReturnType<typeof buildServiceWorkerAssets>>
@@ -64,12 +66,21 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
 
     configResolved(resolvedConfig) {
       base = resolvedConfig.base;
+      runtimeAsset =
+        resolvedConfig.command === 'build' ? getExternalRuntimeAsset(options) : undefined;
       shouldRewriteUrls =
         !resolvedConfig.build.ssr &&
         options.rules.some((r) => ensureTrailingSlash(base) === ensureTrailingSlash(r.base));
     },
 
     generateBundle(_outputOptions, bundle) {
+      if (runtimeAsset && (!this.environment || this.environment.config.consumer === 'client')) {
+        this.emitFile({
+          type: 'asset',
+          fileName: runtimeAsset.fileName,
+          source: runtimeAsset.source,
+        });
+      }
       const swAssets = serviceWorkerAssets(bundle);
       if (!swAssets) return;
       this.emitFile({
@@ -120,6 +131,10 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
       handler(html: string, ctx) {
         const tags = buildInjectedTags({
           ...options,
+          externalRuntimePath:
+            ctx.bundle && runtimeAsset
+              ? runtimeAsset.url(base, ctx.path)
+              : options.externalRuntimePath,
           serviceWorkerManifest: serviceWorkerAssets(ctx.bundle)?.manifest,
         });
         return {

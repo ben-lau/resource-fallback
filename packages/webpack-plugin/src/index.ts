@@ -1,8 +1,9 @@
-import type { Compiler, Compilation, RuntimeModule as RuntimeModuleType } from 'webpack';
+import type { AssetInfo, Compiler, Compilation, RuntimeModule as RuntimeModuleType } from 'webpack';
 
 import {
   buildInjectedTags,
   buildServiceWorkerAssets,
+  getExternalRuntimeAsset,
   getServiceWorkerCode,
   inferResourceFallbackAssetType,
   joinAssetPrefix,
@@ -68,8 +69,27 @@ export class ResourceFallbackWebpackPlugin {
       const chunkGlobal = resolveChunkLoadingGlobal(
         (compilation.outputOptions as Compiler['options']['output']) || compiler.options.output,
       );
+      const runtimeAsset = getExternalRuntimeAsset(pluginOptions);
       let swAssets: ReturnType<typeof buildServiceWorkerAssets> | undefined;
       const hooks = getHooks(compilation);
+      const runtimeUrls = new Map<string, string>();
+      if (runtimeAsset) {
+        // Cached HTML can skip the tag hooks on rebuild.
+        compilation.hooks.processAssets.tap(
+          { name: PLUGIN, stage: webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL },
+          () => {
+            emitTextAsset(compiler, compilation, runtimeAsset.fileName, runtimeAsset.source, {
+              minimized: true,
+            });
+          },
+        );
+        hooks.beforeAssetTagGeneration.tap(PLUGIN, ({ assets, outputName }) => {
+          runtimeUrls.set(
+            outputName,
+            runtimeAsset.url(assets.publicPath, outputName, compilation.outputOptions.path),
+          );
+        });
+      }
       hooks.alterAssetTagGroups.tapAsync(
         PLUGIN,
         (
@@ -91,6 +111,8 @@ export class ResourceFallbackWebpackPlugin {
           }
           const tags = buildInjectedTags({
             ...pluginOptions,
+            externalRuntimePath:
+              runtimeUrls.get(data.outputName) ?? pluginOptions.externalRuntimePath,
             webpackChunkLoadingGlobals: [chunkGlobal],
             serviceWorkerManifest: swAssets?.manifest,
           } as Parameters<typeof buildInjectedTags>[0]);
@@ -130,12 +152,13 @@ function emitTextAsset(
   compilation: Compilation,
   path: string,
   source: string,
+  info?: AssetInfo,
 ): void {
   const fileName = stripLeadingSlash(path);
   const RawSource = (
     compiler.webpack || (compiler as unknown as { webpack: typeof import('webpack') }).webpack
   ).sources.RawSource;
-  compilation.emitAsset(fileName, new RawSource(source));
+  compilation.emitAsset(fileName, new RawSource(source), info);
 }
 
 function manifestFileName(swPath: string): string {
@@ -168,9 +191,16 @@ interface HtmlPluginTag {
 interface AlterAssetTagGroupsData {
   headTags: HtmlPluginTag[];
   bodyTags: HtmlPluginTag[];
+  outputName: string;
 }
 
 interface HtmlPluginHooks {
+  beforeAssetTagGeneration: {
+    tap(
+      name: string,
+      handler: (data: { assets: { publicPath: string }; outputName: string }) => void,
+    ): void;
+  };
   alterAssetTagGroups: {
     tapAsync(
       name: string,

@@ -180,15 +180,14 @@ export interface ResourceFallbackManifest {
 export interface PluginOptions extends RuntimeConfig {
   /** 在 dev/serve 模式下也注入运行时。默认 false。 */
   enableDev?: boolean;
-  /** 附加到每个注入 `<script>`（包括自动内联 `install(...)`）的 CSP nonce。 */
+  /** 附加到每个注入 `<script>` 的 CSP nonce。 */
   nonce?: string;
   /**
-   * 将 runtime IIFE 作为独立资源输出并通过 `<script src>` 引用，而非内联。
-   * 自动注入的 `install(...)` 调用仍是内联脚本；严格 CSP 下需配合 nonce
-   * 或等效授权。默认 false。
+   * 使用外链 runtime 读取 HTML 中的 JSON 配置并自动安装。
+   * Vite 和 Webpack 构建默认输出 `__rf/runtime.<hash>.js`。默认 false。
    */
   externalRuntime?: boolean;
-  /** 当 {@link externalRuntime} 为 true 时使用的外链路径。默认 `/__rf/runtime.js`。 */
+  /** {@link externalRuntime} 的自托管 URL。指定后请自行部署同版本的 `getRuntimeCode()`。 */
   externalRuntimePath?: string;
   /** 为每个 fallback host 注入 `<link rel=preconnect>`。默认 true。 */
   injectPreconnect?: boolean;

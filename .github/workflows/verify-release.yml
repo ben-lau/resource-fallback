@@ -78,6 +78,7 @@ jobs:
           - { bundler: vite, version: '4.0.0', node-version: 18 }
           - { bundler: vite, version: '7', node-version: 22 }
           - { bundler: vite, version: '8', node-version: 22 }
+          - { bundler: webpack, version: '5.106.2', node-version: 18, html-plugin-version: '4.5.2' }
           - { bundler: webpack, version: '5', node-version: 18 }
           - { bundler: webpack, version: '5', node-version: 22 }
     name: ${{ matrix.bundler }} ${{ matrix.version }} on Node ${{ matrix.node-version }}
@@ -97,6 +98,7 @@ jobs:
         env:
           BUNDLER: ${{ matrix.bundler }}
           BUNDLER_VERSION: ${{ matrix.version }}
+          HTML_PLUGIN_VERSION: ${{ matrix.html-plugin-version || '5' }}
         run: |
           cp -R tests/release-consumer "$RUNNER_TEMP/release-consumer"
           cd "$RUNNER_TEMP/release-consumer"
@@ -106,7 +108,7 @@ jobs:
             "$BUNDLER@$BUNDLER_VERSION"
           )
           if [ "$BUNDLER" = webpack ]; then
-            packages+=(html-webpack-plugin@5)
+            packages+=("html-webpack-plugin@$HTML_PLUGIN_VERSION")
           fi
           npm install --engine-strict --ignore-scripts --no-audit --no-fund --package-lock=false --save-exact "${packages[@]}"
 

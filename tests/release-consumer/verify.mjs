@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -24,11 +24,14 @@ const runtime = await readFile(require.resolve('@resource-fallback/core/runtime'
 assert.ok(runtime.includes('__RF__'));
 
 const base = 'http://primary.example.invalid/';
-const origin = 'http://consumer.example.test/';
+const appPath = '/app/';
+const appUrl = `http://consumer.example.test${appPath}`;
+const csp = `script-src 'self' ${new URL(base).origin}; object-src 'none'; base-uri 'none'`;
 const options = {
+  externalRuntime: true,
   serviceWorker: true,
   rules: [
-    { base, urls: ['/'], retry: { max: 0 } },
+    { base, urls: [appPath], retry: { max: 0 } },
     { base: 'http://independent-assets.example.invalid/widgets/', urls: ['/widgets/'] },
   ],
 };
@@ -64,6 +67,7 @@ if (bundler === 'vite') {
           publicPath: base,
           filename: 'entry.[contenthash].js',
           chunkFilename: 'lazy.[contenthash].js',
+          clean: true,
         },
         plugins: [
           new HtmlWebpackPlugin({ templateContent: html }),
@@ -79,13 +83,19 @@ if (bundler === 'vite') {
   });
 }
 
+const generatedRuntime = (await readdir(join('dist', '__rf'))).find((name) =>
+  /^runtime\.[a-f0-9]+\.js$/.test(name),
+);
+// A new HTML build must get its runtime even if the old runtime.js is cached.
+assert.ok(generatedRuntime, 'plugins must emit a fingerprinted external runtime');
+assert.equal(await readFile(join('dist', '__rf', generatedRuntime), 'utf8'), runtime);
 const manifest = JSON.parse(await readFile(join('dist', 'manifest.json'), 'utf8'));
 assert.match(manifest.version, /^rf-/);
-const workerGlobal = { registration: { scope: origin }, addEventListener() {} };
+const workerGlobal = { registration: { scope: appUrl }, addEventListener() {} };
 runInNewContext(await readFile(join('dist', 'rf-sw.js'), 'utf8'), {
   self: workerGlobal,
   URL,
-  location: new URL(origin),
+  location: new URL(appUrl),
 });
 assert.equal(workerGlobal.__RF_SW_PRELOAD__?.manifest.version, manifest.version);
 
@@ -96,7 +106,10 @@ try {
     try {
       page.setDefaultTimeout(15_000);
       await page.addInitScript(() => {
-        // Observe the install call even when the bundler minifies the inline script.
+        window.__rfCspViolations = [];
+        document.addEventListener('securitypolicyviolation', (event) => {
+          window.__rfCspViolations.push(`${event.effectiveDirective}: ${event.blockedURI}`);
+        });
         Object.defineProperty(window, '__RF__', {
           configurable: true,
           set(runtime) {
@@ -128,14 +141,32 @@ try {
           headers: { 'access-control-allow-origin': '*' },
         });
       });
-      await page.route(`${origin}**`, async (route) => {
+      await page.route(`${appUrl}**`, async (route) => {
         const { pathname } = new URL(route.request().url());
-        if (pathname !== '/' && !pathname.endsWith('.js')) return route.fulfill({ status: 404 });
-        await route.fulfill({ path: join('dist', pathname === '/' ? 'index.html' : pathname) });
-        if (failed.has(pathname)) recovered.add(pathname);
+        const file = pathname.slice(appPath.length);
+        if (!file) {
+          return route.fulfill({
+            path: join('dist', 'index.html'),
+            headers: { 'content-security-policy': csp },
+          });
+        }
+        if (!file.endsWith('.js')) return route.fulfill({ status: 404 });
+        await route.fulfill({ path: join('dist', file) });
+        if (failed.has(`/${file}`)) recovered.add(file);
       });
 
-      await page.goto(scenario === 'disabled' ? `${origin}?__rf=off` : origin);
+      await page.goto(scenario === 'disabled' ? `${appUrl}?__rf=off` : appUrl);
+      assert.equal(
+        await page.locator('script:not([src]):not([type="application/json"])').count(),
+        0,
+      );
+      const scripts = await page
+        .locator('script[src]')
+        .evaluateAll((tags) => tags.map((tag) => tag.src));
+      assert.ok(
+        scripts.includes(new URL(`__rf/${generatedRuntime}`, appUrl).href),
+        'HTML must reference the emitted runtime on the page origin',
+      );
       assert.equal(
         await page.evaluate(() => window.__rfConsumerManifestVersion),
         manifest.version,
@@ -146,6 +177,7 @@ try {
       if (scenario === 'lazy-failure') failPrimary = true;
       await page.locator('#load').click();
       await page.getByText('Lazy chunk loaded', { exact: true }).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.__rfCspViolations), []);
 
       if (scenario.endsWith('failure'))
         assert.ok(recovered.size > 0, `${scenario} must switch to the origin`);
