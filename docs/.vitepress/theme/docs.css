@@ -116,6 +116,11 @@
   color: var(--rf-accent);
   font-weight: 680;
 }
+.rf-api-page .VPDocAsideOutline .outline-link {
+  font-size: 0.8125rem;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
 
 .VPDocAsideOutline .outline-marker {
   display: none;

@@ -3,6 +3,10 @@ title: 版本演进
 description: 追踪资源回退从地址拼接、分块加载到多版本页面共存的关键修复。
 ---
 
+<script setup>
+import LoaderPuzzle from '../.vitepress/theme/tide/LoaderPuzzle.vue'
+</script>
+
 # 版本演进
 
 首页翻页只用了几秒。让这次翻页可靠，库要回答三个问题。下一个地址怎么找，谁接手失败，最后该通知谁？下面的版本按首次包含对应提交的发布标签标注。点击提交号可以读到具体改动。
@@ -26,6 +30,8 @@ description: 追踪资源回退从地址拼接、分块加载到多版本页面�
 同一所有者和逻辑键可以共享进行中的会话。一个会话内部仍可能发起多次网络尝试。[切换资源类型看调用路径](../design/architecture.md#ownership-lab)。
 
 ## v0.3.2 · 备用样式已到，为什么还卡着 {#css}
+
+<LoaderPuzzle />
 
 加载器监听的是原 `link`，实际成功的却是替换节点。只更新 DOM 会让原来的等待无法结束。[077954b](https://github.com/ben-lau/resource-fallback/commit/077954b) 在恢复结束时向原节点传递最终结果。这正是[摄影集](../index.md#reel)最后两帧分开的原因。
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { inject, computed, nextTick, ref, watch, toRef, onBeforeUnmount } from 'vue';
+import { sessionKey, type TideSession } from './session';
 import { withBase } from 'vitepress';
 import Mark from './Mark.vue';
 import { clamp, pad, prefixes, type Frame } from './recovery';
@@ -77,36 +78,61 @@ const spans = computed(() => {
   }
   return out;
 });
-const details = ref(false),
+const details = toRef(inject<TideSession>(sessionKey)!, 'details'),
   rail = ref<HTMLElement>(),
   tape = ref<HTMLElement>(),
   desk = ref<HTMLElement>();
 let dragging = false;
+let edgeScroll = 0,
+  startX = 0,
+  pointerX = 0;
 function seek(value: number) {
   emit('seek', clamp(value, 0, total.value - 1) + 0.015);
 }
 function move(e: PointerEvent) {
   if (!dragging) return;
+  pointerX = e.clientX;
+  scrubToPointer();
+  if (!edgeScroll && Math.abs(pointerX - startX) > 4) pan();
+}
+function scrubToPointer() {
   const rect = tape.value!.getBoundingClientRect();
   const value = clamp(
-    ((e.clientX - rect.left) / rect.width) * total.value,
+    ((pointerX - rect.left) / rect.width) * total.value,
     0.01,
     total.value - 0.01,
   );
   emit('seek', value);
   emit('scrub', value - Math.floor(value));
 }
+// Continue dragging past the visible frames on a narrow screen.
+function pan() {
+  edgeScroll = 0;
+  const el = rail.value;
+  if (!dragging || !el || el.scrollWidth <= el.clientWidth) return;
+  const { left, right } = el.getBoundingClientRect();
+  const velocity = Math.min(0, pointerX - left - 38) + Math.max(0, pointerX - right + 38);
+  const before = el.scrollLeft;
+  el.scrollLeft += clamp(velocity / 3, -14, 14);
+  if (before === el.scrollLeft) return;
+  scrubToPointer();
+  edgeScroll = requestAnimationFrame(pan);
+}
 function begin(e: PointerEvent) {
-  if (e.button || props.compare) return;
+  if (e.button || !e.isPrimary || props.compare) return;
   dragging = true;
+  startX = e.clientX;
   tape.value!.setPointerCapture(e.pointerId);
   move(e);
 }
 function stop() {
   if (!dragging) return;
   dragging = false;
+  cancelAnimationFrame(edgeScroll);
+  edgeScroll = 0;
   emit('scrub', null);
 }
+onBeforeUnmount(() => cancelAnimationFrame(edgeScroll));
 function hold(e: PointerEvent) {
   if (e.button) return;
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);

@@ -43,4 +43,4 @@ description: 按插件配置、浏览器运行时、Node 构建工具与 Service
 - [类型与接口](../api/types.md)：完整字段、继承关系与源码链接。
 - [Service Worker 工具](../api/service-worker.md)：manifest 与 worker 构建接口。
 
-完整参考由 TypeDoc 从源码生成，注释可能包含中文；英文核心使用说明位于英文导航与运行时页面。API 的修改入口指向对应源码，避免编辑下次生成会覆盖的文件。
+函数签名和类型由 TypeDoc 从源码生成，站点在构建时翻译说明。点击字段下方的文件名可以查看定义，页尾的编辑链接也会打开对应源码。

@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { provide, reactive, computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useData, withBase } from 'vitepress';
 import DefaultTheme from 'vitepress/theme';
+import PhoneNav from './tide/PhoneNav.vue';
+import { createSession, sessionKey } from './tide/session';
 
+provide(sessionKey, reactive(createSession()));
 const { lang, page, theme } = useData();
 const english = computed(() => lang.value === 'en-US');
 const prefix = computed(() => (english.value ? '/en' : ''));
@@ -25,7 +28,31 @@ const pagePath = computed(
 );
 
 const home = computed(() => page.value.frontmatter.layout === 'home');
-const otherLanguage = computed(() => withBase((english.value ? '' : '/en') + pagePath.value));
+const focus = ref('reel');
+const otherLanguage = computed(() => {
+  const fragment = home.value && focus.value !== 'reel' ? '#' + focus.value : '';
+  return withBase((english.value ? '' : '/en') + pagePath.value + fragment);
+});
+// Use the visible chapter, including when the reader scrolls without clicking a link.
+function chapter() {
+  if (!home.value) return;
+  focus.value =
+    ['setup', 'pulse'].find(
+      (id) =>
+        (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) <=
+        innerHeight * 0.35,
+    ) ?? 'reel';
+}
+onMounted(() => {
+  chapter();
+  window.addEventListener('scroll', chapter, { passive: true });
+  window.addEventListener('resize', chapter);
+});
+watch(pagePath, chapter, { flush: 'post' });
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', chapter);
+  window.removeEventListener('resize', chapter);
+});
 const nav = computed(() =>
   [
     ['/#reel', '故障分镜', 'Timeline'],
@@ -53,7 +80,13 @@ const section = computed(() => {
     </template>
     <template #nav-bar-content-before>
       <nav class="rf-top" v-if="home" :aria-label="english ? 'Main navigation' : '主导航'">
-        <a v-for="item in nav" :key="item.href" :href="item.href">{{ item.label }}</a>
+        <a
+          v-for="item in nav"
+          :key="item.href"
+          :href="item.href"
+          :aria-current="item.href.endsWith('#' + focus) ? 'location' : undefined"
+          >{{ item.label }}</a
+        >
       </nav>
     </template>
     <template #nav-bar-content-after>
@@ -69,9 +102,7 @@ const section = computed(() => {
       >
     </template>
     <template #nav-screen-content-before>
-      <nav class="rf-phone-top" v-if="home">
-        <a v-for="item in nav" :key="item.href" :href="item.href">{{ item.label }}</a>
-      </nav>
+      <PhoneNav v-if="home" :items="nav" :english="english" />
     </template>
     <template #doc-before>
       <nav class="rf-crumbs" :aria-label="english ? 'Breadcrumb' : '面包屑导航'">

@@ -5,7 +5,8 @@ import { createMemoryCircuit } from '../../../../packages/core/src/runtime/circu
 import { createHookBus } from '../../../../packages/core/src/runtime/hooks';
 import { createLogger } from '../../../../packages/core/src/runtime/logger';
 import { installObserver } from '../../../../packages/core/src/runtime/observer';
-import { backoff, RETRY_DEFAULTS } from '../../../../packages/core/src/runtime/retry';
+import { backoff } from '../../../../packages/core/src/runtime/retry';
+import type { TideSession } from './session';
 
 export interface Frame {
   kind: 'script' | 'miss' | 'retry' | 'fallback' | 'ready' | 'end' | 'success' | 'failed';
@@ -17,8 +18,7 @@ export const frame = (kind: Frame['kind'], site = 0, attempt = 0): Frame => ({
   site,
   attempt,
 });
-export const defaults = { ...RETRY_DEFAULTS, seed: 1802 };
-export type Settings = typeof defaults;
+export type Settings = TideSession['settings'];
 export const prefixes = ['https://a.example.com/', 'https://b.example.com/', '/'];
 export const clamp = (x: number, low = 0, high = 1) => Math.max(low, Math.min(high, x));
 export const pad = (n: number) => String(n).padStart(2, '0');

@@ -3,6 +3,10 @@ title: Evolution
 description: Follow the fixes behind asset paths, chunk loading and upgrades with multiple tabs.
 ---
 
+<script setup>
+import LoaderPuzzle from '../../.vitepress/theme/tide/LoaderPuzzle.vue'
+</script>
+
 # Evolution
 
 A page turn lasts a few seconds. Keeping it reliable involves three decisions. Which URL comes next? Who owns the failure? Which listener needs the result? Each milestone uses the first release tag containing the linked change.
@@ -26,6 +30,8 @@ The [observer](https://github.com/ben-lau/resource-fallback/commit/1c085e7), [Vi
 Calls with the same owner and logical key can share an in-flight session. That session can still make several network attempts. [Trace the paths by asset type](../design/architecture.md#ownership-lab).
 
 ## v0.3.2 · The backup returned 200. Why is the route stuck? {#css}
+
+<LoaderPuzzle />
 
 The loader listens on the original `link` while a replacement node receives the successful response. Updating the DOM alone leaves the loader waiting. [077954b](https://github.com/ben-lau/resource-fallback/commit/077954b) forwards the final outcome to the original node. That is why the [journal](../index.md#reel) has two distinct last frames.
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, onBeforeUnmount, watch } from 'vue';
+import { inject, computed, ref, toRef, onBeforeUnmount, watch } from 'vue';
+import { sessionKey, type TideSession } from './session';
 import { withBase } from 'vitepress';
 import Mark from './Mark.vue';
 import { timings, clamp, busiestWindow, pad, type Settings } from './recovery';
@@ -10,7 +11,7 @@ const emit = defineEmits<{
   inspect: [attempt: number];
 }>();
 const t = (zh: string, en: string) => (props.en ? en : zh);
-const active = ref(1),
+const active = toRef(inject<TideSession>(sessionKey)!, 'active'),
   hover = ref(-1),
   plot = ref<HTMLElement>(),
   sweep = ref(false);
@@ -196,7 +197,9 @@ defineExpose({ fly });
             :class="{ selected: n === row }"
             :style="{ top: (n / 31) * 100 + '%' }"
           >
-            <small v-if="n % 4 === 0 || n === 31 || n === row">{{ pad(n + 1) }}</small>
+            <small v-if="n === row || (Math.abs(n - row) > 1 && (n % 4 === 0 || n === 31))">{{
+              pad(n + 1)
+            }}</small>
             <i
               v-for="(time, k) in points"
               :key="k"

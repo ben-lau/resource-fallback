@@ -1,22 +1,20 @@
 <script setup lang="ts">
-import { computed, ref, onBeforeUnmount } from 'vue';
+import { inject, computed, ref, toRefs, onBeforeUnmount, watch } from 'vue';
 import { withBase } from 'vitepress';
-import { defaults, type Settings } from './recovery';
+import { sessionKey, type TideSession } from './session';
 import Mark from './Mark.vue';
-const props = defineProps<{ settings?: Settings; en: boolean }>();
+const props = defineProps<{ en: boolean }>();
 const t = (zh: string, en: string) => (props.en ? en : zh);
 const link = (path: string) => withBase((props.en ? '/en' : '') + path);
-const vite = ref(true),
-  worker = ref(false),
-  external = ref(false),
-  copied = ref('');
+const { vite, worker, external, settings } = toRefs(inject<TideSession>(sessionKey)!);
+const copied = ref('');
 const name = computed(() => (vite.value ? 'vite' : 'webpack'));
 const pkg = computed(() => '@resource-fallback/' + name.value + '-plugin');
 const install = computed(
   () => 'pnpm add -D ' + pkg.value + (vite.value ? '' : ' html-webpack-plugin'),
 );
 const code = computed(() => {
-  const { max, baseDelay, maxDelay, jitter } = props.settings || defaults;
+  const { max, baseDelay, maxDelay, jitter } = settings.value;
   const options = `{
       rules: [{
         base: 'https://a.example.com/',
@@ -46,6 +44,25 @@ export default {
   ],
 }`;
 });
+// Highlight the fixed templates only. Keep the clipboard and rendered text identical.
+const tokens = computed(() =>
+  code.value
+    .split(/('[^']*'|\b(?:import|from|export|default|new|true|false|\d+)\b|\b\w+(?=:))/g)
+    .map((text, i) => ({
+      text,
+      kind:
+        i % 2 === 0
+          ? ''
+          : text.startsWith("'")
+            ? 'literal'
+            : /^(true|false|\d+)$/.test(text)
+              ? 'value'
+              : /^(import|from|export|default|new)$/.test(text)
+                ? 'keyword'
+                : 'property',
+    })),
+);
+watch(code, () => (copied.value = ''));
 let timer: number;
 async function copy(mode: string) {
   try {
@@ -125,7 +142,9 @@ onBeforeUnmount(() => clearTimeout(timer));
             }}
           </button>
         </div>
-        <pre tabindex="0"><code>{{code}}</code></pre>
+        <pre
+          tabindex="0"
+        ><code><span v-for="(token, i) in tokens" :key="i" :class="token.kind">{{ token.text }}</span></code></pre>
         <p role="status" v-if="copied === 'manual'">
           {{ t('请选中上面的内容手动复制。', 'Select the text above to copy manually.') }}
         </p>

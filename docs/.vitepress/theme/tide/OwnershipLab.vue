@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { inject, computed, toRef } from 'vue';
+import { sessionKey, type TideSession } from './session';
 import { useData, withBase } from 'vitepress';
 import Mark from './Mark.vue';
 const { lang } = useData();
 const en = computed(() => lang.value.startsWith('en'));
 const t = (zh: string, english: string) => (en.value ? english : zh);
-const index = ref(0);
+const index = toRef(inject<TideSession>(sessionKey)!, 'ownership');
 const routes = computed(() => [
   {
     file: 'lazy-b.css',

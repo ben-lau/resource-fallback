@@ -10,7 +10,10 @@ const { chromium, expect } = require('@playwright/test');
 const output = fileURLToPath(new URL('../test-results/docs/', import.meta.url));
 await mkdir(output, { recursive: true });
 const server = await serveDocs();
-const systemChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const systemChrome =
+  process.platform === 'win32'
+    ? join(process.env.ProgramFiles || 'C:\\Program Files', 'Google/Chrome/Application/chrome.exe')
+    : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const executablePath =
   process.env.DOCS_BROWSER_PATH ||
   (existsSync(chromium.executablePath())
@@ -45,6 +48,9 @@ try {
       'guide/url-preview',
       'reference/',
       'api/types',
+      'en/api/types',
+      'changelog',
+      'en/changelog',
       'experience/case-studies',
       'en/guide/url-preview',
     ]) {
@@ -60,6 +66,17 @@ try {
         outline: document.querySelectorAll('.VPDocAsideOutline a').length,
       }));
       expect(dimensions.overflow, `${route} at ${width}`).toBeLessThanOrEqual(1);
+      if (route === 'en/api/types') {
+        await expect(page.locator('.vp-doc')).toContainText('Retries per URL');
+      }
+      if (route === 'en/changelog') {
+        await expect(page.locator('.vp-doc')).toContainText(
+          'Add manifest-driven Hybrid Service Worker recovery',
+        );
+      }
+      if (route === 'changelog') {
+        await expect(page.locator('.vp-doc')).toContainText('构建时诊断回退配置');
+      }
       if (route === 'experience/case-studies') expect(dimensions.outline).toBe(10);
       if (route === 'api/types') {
         await expect(page.getByRole('link', { name: '在 GitHub 上编辑此页' })).toHaveAttribute(
@@ -236,23 +253,67 @@ try {
   await expect(page.locator('.snippet pre')).toContainText('max: 3');
   await expect(page.locator('.snippet pre')).toContainText('jitter: false');
   await expect(page.locator('.snippet pre')).toContainText('externalRuntime: true');
+  await page.getByRole('button', { name: '复制配置' }).click();
+  await expect(page.locator('.snippet')).toContainText('已复制');
+  // Windows normalizes copied line endings to CRLF.
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')).toBe(
+    await page.locator('.snippet pre').textContent(),
+  );
   report.interactions.push(
     'Book gesture, event frames, host availability, comparison, retry selection and config generation',
   );
+  await page.evaluate(() => document.querySelector('#setup').scrollIntoView());
+  await expect(page.locator('.rf-language')).toHaveAttribute('href', /en\/#setup$/);
   await page.locator('.rf-language').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
-  await expect(page.locator('#replay')).toHaveText('Turn the page');
+  await expect(page.locator('#replay')).toHaveText('Resume');
+  await expect(strip).toHaveAttribute('aria-valuenow', '4');
+  await expect(strip).toHaveAttribute('aria-valuemax', '8');
+  await expect(page.locator('#jitter')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.snippet pre')).toContainText('ResourceFallbackWebpackPlugin');
+  await expect(page.locator('.snippet pre')).toContainText('externalRuntime: true');
+  await expect(page.locator('#setup')).toBeInViewport();
+  report.interactions.push(
+    'The highlighted snippet matches the clipboard and survives language changes along with lab settings',
+  );
   await page.locator('.VPSwitchAppearance').first().click();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.locator('.rf-top a').nth(2).click();
   await page.getByRole('button', { name: 'cover.webp' }).click();
   await expect(page.locator('.ownership-lab .path')).toContainText('Service Worker');
+  const diagrams = page.locator('.rf-diagram .viewport svg');
+  await expect(diagrams).toHaveCount(2, { timeout: 15000 });
+  const diagram = page.locator('.rf-diagram').first();
+  await diagram.getByRole('button', { name: 'Zoom in' }).click();
+  await expect
+    .poll(() => diagram.locator('.viewport').evaluate((el) => el.scrollLeft))
+    .toBeGreaterThan(0);
+  await diagram.getByRole('button', { name: 'Fit to width' }).click();
+  await expect(diagram.locator('.viewport')).not.toHaveClass(/zoom/);
   await page.locator('.rf-language').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+  await expect(page.locator('.ownership-lab .routes button').last()).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.locator('.VPSwitchAppearance').first().click();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
   report.interactions.push('Language and theme across client navigation, ownership walkthrough');
+  await expect(diagrams).toHaveCount(2, { timeout: 15000 });
+  report.interactions.push(
+    'Architecture diagrams render on demand, zoom from the center and fit the page',
+  );
+
+  await page.goto(server.url + 'experience/evolution#css');
+  const puzzle = page.locator('.loader-puzzle');
+  await puzzle.getByRole('button', { name: '替换节点' }).click();
+  await expect(puzzle).toHaveAttribute('data-state', 'missed');
+  await puzzle.getByRole('button', { name: '原节点' }).click();
+  await expect(puzzle).toHaveAttribute('data-state', 'mounted');
+  await puzzle.getByRole('button', { name: '重置实验' }).click();
+  await expect(puzzle).toHaveAttribute('data-state', 'waiting');
+  report.interactions.push('A replacement link cannot wake the listener on the original node');
 
   await page.goto(server.url + 'guide/recovery-lab');
   for (const [scenario, count, event] of [
@@ -326,6 +387,35 @@ try {
   await expect(reducedPage.locator('#ambience')).toHaveAccessibleName('开启纸页微动');
   await reducedPage.getByRole('button', { name: '下一帧', exact: true }).click();
   await expect(reducedPage.locator('#folio')).toHaveAttribute('data-kind', 'retry');
+  await reducedPage.locator('.VPNavBarHamburger').click();
+  await reducedPage.locator('.rf-phone-top a[href$="#pulse"]').click();
+  await expect(reducedPage.locator('.VPNavScreen')).toBeHidden();
+  await expect(reducedPage.locator('#plot')).toBeInViewport();
+  const track = reducedPage.locator('#timeline');
+  await track.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const bounds = await track.boundingBox();
+  await reducedPage.mouse.move(150, bounds.y + 45);
+  await reducedPage.mouse.down();
+  await reducedPage.mouse.move(386, bounds.y + 45, { steps: 4 });
+  await expect(track).toHaveAttribute('aria-valuenow', '7');
+  await reducedPage.mouse.up();
+  report.interactions.push(
+    'Mobile menu closes for in-page links and dragging the strip reveals off-screen frames',
+  );
+  await reducedPage.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+      return type === 'webgl2' ? null : original.call(this, type, ...options);
+    };
+  });
+  await reducedPage.goto(server.url + 'en/');
+  await expect(reducedPage.locator('#replay')).toBeEnabled();
+  await reducedPage.locator('#timeline').press('End');
+  const still = reducedPage.locator('.flatBook');
+  await expect(still).toBeVisible();
+  await expect(still).toHaveAttribute('src', /page-14\.webp$/);
+  await expect.poll(() => still.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+  report.interactions.push('Reduced motion and the illustrated fallback when WebGL is unavailable');
   await reduced.close();
   await context.close();
 } catch (error) {

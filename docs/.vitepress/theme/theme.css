@@ -6,8 +6,8 @@
   --rf-trace-rail: #b5c0c9;
   --rf-trace-idle: #657788;
   --rf-failure: #9c3f38;
-  --rf-gutter: clamp(1.125rem, 4vw, 4rem);
-  --rf-measure: 88rem;
+  --rf-measure: 1590px;
+  --rf-gutter: clamp(36px, 6.3vw, 150px);
   --rf-radius: 5px;
   --rf-icon-size: 1rem;
   --rf-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -72,11 +72,6 @@
   height: var(--rf-icon-size);
 }
 
-.VPNavBar .title .logo {
-  width: 2.25rem;
-  height: 2.25rem;
-}
-
 .VPNavBar .content-body,
 .VPNavBar.home {
   background-color: var(--vp-c-bg);
@@ -109,10 +104,6 @@
 :focus-visible {
   outline: 2px solid var(--rf-accent);
   outline-offset: 3px;
-}
-:root {
-  --rf-measure: 1590px;
-  --rf-gutter: clamp(36px, 6.3vw, 150px);
 }
 .VPNavBar .VPNavBarTranslations,
 .VPNavBar .VPNavBarExtra {
@@ -224,7 +215,7 @@
 .rf-top a {
   transition: color 0.2s;
 }
-.rf-top a:first-child {
+.rf-top a[aria-current] {
   color: var(--rf-accent);
 }
 .rf-start {
@@ -247,9 +238,24 @@
 .rf-phone-top {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 0 14px;
   padding: 12px 0;
   font-size: 14px;
+}
+.rf-phone-top a {
+  padding-block: 9px;
+}
+.rf-phone-top a:last-child {
+  color: var(--rf-accent);
+}
+.VPNavScreen .rf-phone-top + .menu a[href$='/reference/'],
+.VPNavScreen .translations {
+  display: none;
+}
+@media (min-width: 360px) {
+  .VPNavScreen .appearance {
+    display: none;
+  }
 }
 .VPDoc .vp-doc h1 {
   font-weight: 745;
@@ -321,9 +327,13 @@
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   .VPNavBar .DocSearch-Button .DocSearch-Button-Keys,
-  .VPNavBar .DocSearch-Button .DocSearch-Button-Placeholder,
-  .rf-start {
+  .VPNavBar .DocSearch-Button .DocSearch-Button-Placeholder {
     display: none;
+  }
+  .rf-start {
+    font-size: 12px;
+    line-height: 34px;
+    padding-inline: 10px;
   }
   .VPNavBar .VPNavBarSearch .DocSearch-Button {
     padding: 0 6px;
@@ -341,6 +351,11 @@
   }
   .VPNavBar .rf-language {
     padding-inline: 6px;
+  }
+}
+@media (min-width: 768px) and (max-width: 879px) {
+  .rf-top a:first-child {
+    display: none;
   }
 }
 @media (max-width: 767px) {

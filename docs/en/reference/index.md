@@ -43,4 +43,4 @@ Find the interface for your task before opening full generated types. Most auto-
 - [Types and interfaces](../api/types.md): fields, inheritance, and source links.
 - [Service Worker helpers](../api/service-worker.md): manifest and worker build APIs.
 
-TypeDoc generates this reference from source. Some generated comments remain in Chinese; core usage is explained in English here and in the runtime guide. API edit links target source files because editing generated pages would be overwritten.
+TypeDoc generates signatures and types from source. The site translates the descriptions at build time. Follow the filename under a field to read its definition. The edit link at the bottom opens the source file.

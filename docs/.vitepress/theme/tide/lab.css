@@ -334,6 +334,9 @@
 .tide .start-grid .under {
   margin-top: 24px;
 }
+.tide .start-grid p a {
+  white-space: nowrap;
+}
 .tide .snippet {
   background: var(--deep);
   border: 1px solid var(--line);
@@ -367,6 +370,21 @@
   padding: 16px 22px 24px;
   color: var(--text);
   font: 14px/1.65 var(--mono);
+}
+.tide .snippet .keyword {
+  color: var(--purple);
+}
+.tide .snippet .literal {
+  color: var(--mint);
+}
+.tide .snippet .property {
+  color: var(--low);
+}
+.tide .snippet .value {
+  color: var(--gold);
+  background: var(--vp-c-brand-soft);
+  border-radius: 3px;
+  font-weight: 600;
 }
 .tide .reading-paths {
   display: grid;
@@ -472,6 +490,7 @@
   .tide .row-times {
     order: 2;
     flex-basis: 100%;
+    flex-wrap: wrap;
     font-size: 11px;
     gap: 8px;
   }
@@ -576,6 +595,9 @@
   }
   .tide .snippet code {
     font-size: 12px;
+  }
+  .tide .snippet pre {
+    white-space: pre-wrap;
   }
   .tide .reading-paths a {
     margin-right: 12px;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, reactive, watch, nextTick } from 'vue';
+import { inject, computed, onMounted, onBeforeUnmount, ref, toRefs, watch, nextTick } from 'vue';
 import { useData, withBase } from 'vitepress';
 import TideBook from './tide/TideBook.vue';
 import FilmStrip from './tide/FilmStrip.vue';
@@ -7,9 +7,9 @@ import RetryLab from './tide/RetryLab.vue';
 import StartGuide from './tide/StartGuide.vue';
 import Mark from './tide/Mark.vue';
 import { siteNames } from './tide/copy';
+import { sessionKey, type TideSession } from './tide/session';
 import {
   record,
-  defaults,
   frame,
   noRecovery,
   timings,
@@ -23,10 +23,10 @@ import './tide/lab.css';
 const { lang, theme } = useData();
 const en = computed(() => lang.value.startsWith('en'));
 const t = (zh: string, eng: string) => (en.value ? eng : zh);
-const settings = reactive({ ...defaults });
-const sites = ref([false, true, true]),
-  row = ref(7),
-  reduced = ref(false),
+const session = inject<TideSession>(sessionKey)!;
+const { settings } = session;
+const { sites, row } = toRefs(session);
+const reduced = ref(false),
   playing = ref(false),
   compare = ref(false);
 const ready = ref(false),
@@ -192,7 +192,7 @@ function play(rapid = false) {
   }
   raf = requestAnimationFrame(step);
 }
-async function refresh(auto = false) {
+async function refresh(auto = false, resumeAt?: number) {
   pause();
   ready.value = false;
   error.value = false;
@@ -203,7 +203,12 @@ async function refresh(auto = false) {
     const result = await record(sites.value.slice(), settings.max, signal);
     if (signal.aborted) return;
     sequence.value = result;
-    position.value = auto || sites.value[0] ? 0.015 : 1.015;
+    position.value =
+      resumeAt === undefined
+        ? auto || sites.value[0]
+          ? 0.015
+          : 1.015
+        : clamp(resumeAt, 0.01, result.length - 0.01);
     ready.value = true;
     if (auto) play(true);
   } catch {
@@ -303,9 +308,10 @@ onMounted(() => {
   window.addEventListener('keydown', keyboard);
   window.addEventListener('keyup', keyup);
   window.addEventListener('blur', release);
-  refresh();
+  refresh(false, session.position);
 });
 onBeforeUnmount(() => {
+  session.position = ready.value ? position.value : sites.value[0] ? 0.015 : 1.015;
   controller?.abort();
   pause();
   motion.removeEventListener('change', sync);
@@ -428,7 +434,7 @@ watch(en, pause);
       @inspect="inspect"
       @select="row = $event"
     />
-    <StartGuide :settings="settings" :en="en" />
+    <StartGuide :en="en" />
     <footer class="wide">
       <a href="#reel">Resource Fallback</a><span>v{{ theme.docVersion }}</span
       ><a :href="withBase((en ? '/en' : '') + '/experience/evolution')"

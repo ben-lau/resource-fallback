@@ -1,12 +1,48 @@
 import type { MarkdownRenderer } from 'vitepress';
+import { localizeApi } from './api-text';
+import { localizeChangelog } from './release-text';
 
 const apiPage = /(^|\/)api\//;
 
 export function configureMarkdown(md: MarkdownRenderer) {
+  // VitePress has already expanded the shared Markdown includes at this point.
+  md.core.ruler.before('block', 'resource-fallback-localize', (state) => {
+    const path = state.env.relativePath ?? '';
+    const english = path.startsWith('en/');
+    if (apiPage.test(path)) state.src = localizeApi(state.src, english);
+    if (/^(en\/)?changelog\.md$/.test(path)) state.src = localizeChangelog(state.src, english);
+  });
+
   md.core.ruler.after('anchor', 'resource-fallback-api-titles', (state) => {
     const path = state.env.relativePath ?? '';
     if (!apiPage.test(path)) return;
     const english = path.startsWith('en/');
+    if (!english) {
+      // Translate headings after their IDs have been set so TypeDoc links stay valid.
+      const labels: Record<string, string> = {
+        Modules: '模块',
+        Interfaces: '接口',
+        Variables: '变量',
+        Functions: '函数',
+        Properties: '属性',
+        Extends: '继承',
+        'Inherited from': '继承自',
+        'Type Aliases': '类型别名',
+        'Type Parameters': '类型参数',
+        Parameters: '参数',
+        Returns: '返回值',
+        Example: '示例',
+        References: '引用',
+      };
+      state.tokens.forEach((token, i) => {
+        if (token.type !== 'heading_open') return;
+        const inline = state.tokens[i + 1];
+        if (!inline || !Object.hasOwn(labels, inline.content)) return;
+        const text = inline.children?.find((child) => child.type === 'text');
+        inline.content = labels[inline.content];
+        if (text) text.content = inline.content;
+      });
+    }
     const names: Record<string, [string, string]> = {
       index: ['函数与工具', 'Functions and helpers'],
       types: ['类型与接口', 'Types and interfaces'],
@@ -25,7 +61,8 @@ export function configureMarkdown(md: MarkdownRenderer) {
 
   // Attach real column labels at build time, so mobile tables work without JavaScript.
   md.core.ruler.after('anchor', 'resource-fallback-option-tables', (state) => {
-    if (!/(^|\/)guide\/configuration\.md$/.test(state.env.relativePath ?? '')) return;
+    if (!/(^|\/)guide\/(configuration|recovery-lab)\.md$/.test(state.env.relativePath ?? ''))
+      return;
     let headers: string[] = [];
     let table: (typeof state.tokens)[number] | undefined;
     let column = 0;
