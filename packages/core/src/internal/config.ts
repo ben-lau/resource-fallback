@@ -41,6 +41,7 @@ export interface PreparedRuntimeConfig {
  * Compile raw user options into the immutable shape consumed by the recovery
  * runtime. The compatibility facade may still accept an empty rule list; it
  * is useful for installing the global stub without enabling recovery.
+ * @internal
  */
 export function compileRuntimeConfig(input: RuntimeConfig): PreparedRuntimeConfig {
   const rawRules = input.rules || [];

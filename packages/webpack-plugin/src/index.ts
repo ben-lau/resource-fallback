@@ -3,6 +3,8 @@ import type { AssetInfo, Compiler, Compilation, RuntimeModule as RuntimeModuleTy
 import {
   buildInjectedTags,
   buildServiceWorkerAssets,
+  compileRuntimeConfig,
+  getBuildAssetWarning,
   getExternalRuntimeAsset,
   getServiceWorkerCode,
   inferResourceFallbackAssetType,
@@ -33,6 +35,7 @@ export class ResourceFallbackWebpackPlugin {
 
     const isDev = compiler.options.mode === 'development';
     if (isDev && !this.options.enableDev) return;
+    const prepared = compileRuntimeConfig(this.options);
 
     const webpack =
       compiler.webpack || (compiler as unknown as { webpack: typeof import('webpack') }).webpack;
@@ -88,6 +91,16 @@ export class ResourceFallbackWebpackPlugin {
             outputName,
             runtimeAsset.url(assets.publicPath, outputName, compilation.outputOptions.path),
           );
+        });
+      }
+      if (!isDev) {
+        const reportedWarnings = new Set<string>();
+        hooks.beforeEmit.tap({ name: PLUGIN, stage: Number.MAX_SAFE_INTEGER }, ({ html }) => {
+          const warning = getBuildAssetWarning(prepared, html);
+          if (warning && !reportedWarnings.has(warning)) {
+            reportedWarnings.add(warning);
+            compilation.warnings.push(rfError(warning));
+          }
         });
       }
       hooks.alterAssetTagGroups.tapAsync(
@@ -195,6 +208,9 @@ interface AlterAssetTagGroupsData {
 }
 
 interface HtmlPluginHooks {
+  beforeEmit: {
+    tap(options: { name: string; stage: number }, handler: (data: { html: string }) => void): void;
+  };
   beforeAssetTagGeneration: {
     tap(
       name: string,

@@ -171,7 +171,11 @@ importers:
         specifier: ^5.2.4
         version: 5.2.4(tslib@2.8.1)(webpack-cli@5.1.4)(webpack@5.106.2)
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      parse5:
+        specifier: ^7.3.0
+        version: 7.3.0
 
   packages/vite-plugin:
     dependencies:

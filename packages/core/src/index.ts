@@ -38,6 +38,8 @@ export {
   normalizeServiceWorkerOptions,
 } from './service-worker';
 export { RF_PREFIX, rfError } from './error';
+export { getBuildAssetWarning } from './internal/build-diagnostics';
+export { compileRuntimeConfig } from './internal/config';
 export {
   ensureTrailingSlash,
   normalizeFallbackRule,

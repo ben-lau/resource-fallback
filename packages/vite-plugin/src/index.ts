@@ -1,4 +1,4 @@
-import type { HtmlTagDescriptor, Plugin } from 'vite';
+import type { HtmlTagDescriptor, Logger, Plugin } from 'vite';
 import { posix } from 'node:path';
 import { init, parse } from 'es-module-lexer';
 import MagicString from 'magic-string';
@@ -6,12 +6,15 @@ import MagicString from 'magic-string';
 import {
   buildInjectedTags,
   buildServiceWorkerAssets,
+  compileRuntimeConfig,
   ensureTrailingSlash,
+  getBuildAssetWarning,
   getExternalRuntimeAsset,
   getServiceWorkerCode,
   inferResourceFallbackAssetType,
   joinAssetPrefix,
   normalizeServiceWorkerOptions,
+  RF_PREFIX,
   rfError,
   type HtmlTag,
   type PluginOptions,
@@ -34,7 +37,10 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
 
   let shouldRewriteUrls = false;
   let base = '/';
+  let logger: Logger;
+  let prepared: ReturnType<typeof compileRuntimeConfig>;
   let runtimeAsset: ReturnType<typeof getExternalRuntimeAsset>;
+  const htmlFiles = new Set<string>();
   const serviceWorkers = new WeakMap<
     OutputBundleLike,
     NonNullable<ReturnType<typeof buildServiceWorkerAssets>>
@@ -65,15 +71,18 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
     },
 
     configResolved(resolvedConfig) {
+      prepared = compileRuntimeConfig(options);
       base = resolvedConfig.base;
+      logger = resolvedConfig.logger;
+      htmlFiles.clear();
       runtimeAsset =
         resolvedConfig.command === 'build' ? getExternalRuntimeAsset(options) : undefined;
+      const normalizedBase = ensureTrailingSlash(base);
       shouldRewriteUrls =
-        !resolvedConfig.build.ssr &&
-        options.rules.some((r) => ensureTrailingSlash(base) === ensureTrailingSlash(r.base));
+        !resolvedConfig.build.ssr && prepared.rules.some((rule) => normalizedBase === rule.base);
     },
 
-    generateBundle(_outputOptions, bundle) {
+    renderStart() {
       if (runtimeAsset && (!this.environment || this.environment.config.consumer === 'client')) {
         this.emitFile({
           type: 'asset',
@@ -81,18 +90,38 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
           source: runtimeAsset.source,
         });
       }
-      const swAssets = serviceWorkerAssets(bundle);
-      if (!swAssets) return;
-      this.emitFile({
-        type: 'asset',
-        fileName: stripLeadingSlash(swAssets.path),
-        source: swAssets.code,
-      });
-      this.emitFile({
-        type: 'asset',
-        fileName: manifestFileName(swAssets.path),
-        source: JSON.stringify(swAssets.manifest),
-      });
+    },
+
+    generateBundle: {
+      order: 'post',
+      handler(_outputOptions, bundle) {
+        // Vite replaces HTML asset placeholders after running the HTML hooks.
+        if (!this.environment || this.environment.config.consumer === 'client') {
+          for (const fileName of htmlFiles) {
+            const asset = bundle[fileName];
+            if (asset?.type !== 'asset') continue;
+            const html =
+              typeof asset.source === 'string'
+                ? asset.source
+                : Buffer.from(asset.source).toString();
+            const warning = getBuildAssetWarning(prepared, html);
+            if (warning) logger.warnOnce(`${RF_PREFIX} ${warning}`);
+          }
+        }
+
+        const swAssets = serviceWorkerAssets(bundle);
+        if (!swAssets) return;
+        this.emitFile({
+          type: 'asset',
+          fileName: stripLeadingSlash(swAssets.path),
+          source: swAssets.code,
+        });
+        this.emitFile({
+          type: 'asset',
+          fileName: manifestFileName(swAssets.path),
+          source: JSON.stringify(swAssets.manifest),
+        });
+      },
     },
 
     renderChunk: {
@@ -129,6 +158,7 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
     transformIndexHtml: {
       order: 'post',
       handler(html: string, ctx) {
+        if (ctx.bundle) htmlFiles.add(stripLeadingSlash(ctx.path));
         const tags = buildInjectedTags({
           ...options,
           externalRuntimePath:
