@@ -4,6 +4,11 @@ import { localizeChangelog } from './release-text';
 
 const apiPage = /(^|\/)api\//;
 
+// Estimate line length in half-width characters for labels and titles.
+const measure = (text: string) => text.replace(/\p{Script=Han}/gu, 'xx').length;
+const metadataHeader =
+  /^(字段名?|类型|默认值|事件名?|包|接口|Field|Type|Default|Event|Package|Interface|detail(?: fields)?)$/i;
+
 export function configureMarkdown(md: MarkdownRenderer) {
   // VitePress has already expanded the shared Markdown includes at this point.
   md.core.ruler.before('block', 'resource-fallback-localize', (state) => {
@@ -61,8 +66,15 @@ export function configureMarkdown(md: MarkdownRenderer) {
 
   // Attach real column labels at build time, so mobile tables work without JavaScript.
   md.core.ruler.after('anchor', 'resource-fallback-option-tables', (state) => {
-    if (!/(^|\/)guide\/(configuration|recovery-lab)\.md$/.test(state.env.relativePath ?? ''))
-      return;
+    const cellText = (index: number) => {
+      const inline = state.tokens[index + 1];
+      return (
+        inline.children
+          ?.map((child) => child.content)
+          .join('')
+          .trim() ?? inline.content
+      );
+    };
     let headers: string[] = [];
     let table: (typeof state.tokens)[number] | undefined;
     let column = 0;
@@ -72,11 +84,14 @@ export function configureMarkdown(md: MarkdownRenderer) {
         headers = [];
         table = token;
       }
-      if (token.type === 'th_open') headers.push(state.tokens[index + 1].content);
+      if (token.type === 'th_open') {
+        headers.push(cellText(index));
+        token.attrSet('role', 'columnheader');
+        token.attrSet('scope', 'col');
+      }
       if (token.type === 'tbody_open') {
         table?.attrJoin('class', 'rf-option-table');
-        if (state.env.relativePath.endsWith('configuration.md') && headers.length === 4)
-          table?.attrJoin('class', 'rf-config-table');
+        if (/^(字段|Field)$/.test(headers[0])) table?.attrJoin('class', 'rf-config-table');
         table?.attrSet('role', 'table');
         token.attrSet('role', 'rowgroup');
       }
@@ -85,29 +100,29 @@ export function configureMarkdown(md: MarkdownRenderer) {
         column = 0;
         token.attrSet('role', 'row');
       }
-      if (token.type === 'th_open') token.attrSet('role', 'columnheader');
       if (token.type === 'td_open') {
-        token.attrSet('data-label', headers[column++] ?? '');
+        const label = headers[column] ?? '';
+        // Preserve short row keys, status labels and metadata. Descriptions can
+        // still wrap between code spans, even when they occupy the first column.
+        if (metadataHeader.test(label) || measure(cellText(index)) <= (column === 0 ? 36 : 16))
+          token.attrJoin('class', 'rf-compact');
+        token.attrSet('data-label', label);
+        column++;
         token.attrSet('role', 'cell');
       }
     }
   });
   md.renderer.rules.table_open = (tokens, index, options, _env, renderer) => {
-    tokens[index].attrSet('tabindex', '0');
-    return renderer.renderToken(tokens, index, options);
+    return (
+      '<div class="rf-table-scroll" tabindex="0">' + renderer.renderToken(tokens, index, options)
+    );
   };
-  md.renderer.rules.td_open = (tokens, index, options, _env, renderer) => {
-    const open = renderer.renderToken(tokens, index, options);
-    return tokens[index].attrGet('data-label') === null
-      ? open
-      : open + '<div class="rf-cell-value">';
-  };
-  md.renderer.rules.td_close = (tokens, index, options, _env, renderer) => {
-    let previous = index - 1;
-    while (previous >= 0 && tokens[previous].type !== 'td_open') previous--;
-    const close = renderer.renderToken(tokens, index, options);
-    return tokens[previous]?.attrGet('data-label') == null ? close : '</div>' + close;
-  };
+  md.renderer.rules.table_close = (tokens, index, options, _env, renderer) =>
+    renderer.renderToken(tokens, index, options) + '</div>\n';
+  md.renderer.rules.td_open = (tokens, index, options, _env, renderer) =>
+    renderer.renderToken(tokens, index, options) + '<div class="rf-cell-value">';
+  md.renderer.rules.td_close = (tokens, index, options, _env, renderer) =>
+    '</div>' + renderer.renderToken(tokens, index, options);
 
   md.core.ruler.after('anchor', 'resource-fallback-doc-header', (state) => {
     const { tokens } = state;
@@ -116,8 +131,6 @@ export function configureMarkdown(md: MarkdownRenderer) {
     );
     if (title === -1) return;
 
-    // Weight CJK glyphs more heavily when deciding whether a heading needs a smaller scale.
-    const measure = (text: string) => text.replace(/\p{Script=Han}/gu, 'xx').length;
     const longTitle = measure(tokens[title + 1].content) > 40;
     const afterTitle = title + 3;
     const shortLead =

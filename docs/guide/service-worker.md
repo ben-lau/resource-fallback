@@ -91,15 +91,15 @@ SW 事件会优先按 `FetchEvent.clientId` 定向投递，避免多标签页串
 
 ## 配置选项
 
-| 字段                  | 类型      | 默认值               | 说明                                                                                        |
-| --------------------- | --------- | -------------------- | ------------------------------------------------------------------------------------------- |
-| `enabled`             | `boolean` | `true`（对象配置时） | 设为 `false` 可在对象配置中关闭                                                             |
-| `path`                | `string`  | 跟随 scope           | SW 文件路径                                                                                 |
-| `scope`               | `string`  | `'/'`                | SW 控制范围                                                                                 |
-| `includeStyleImports` | `boolean` | `true`               | 允许 SW 接管受控 CSS `@import`                                                              |
-| `fallbackOnOpaque`    | `boolean` | `false`              | 为 `no-cors` 跨源请求启用 CORS 探测；可读到非 2xx 时继续 fallback，CORS 不可用则接受 opaque |
-| `cache.enabled`       | `boolean` | `true`               | fallback 成功后写入 Cache API                                                               |
-| `cache.cacheOpaque`   | `boolean` | `false`              | 是否缓存 opaque response                                                                    |
+| 字段                  | 类型      | 默认值       | 说明                                                                                        |
+| --------------------- | --------- | ------------ | ------------------------------------------------------------------------------------------- |
+| `enabled`             | `boolean` | `true`       | 使用对象配置时默认开启，设为 `false` 可关闭                                                 |
+| `path`                | `string`  | 跟随 `scope` | SW 文件默认与 `scope` 同层，例如 `/` → `/rf-sw.js`                                          |
+| `scope`               | `string`  | `'/'`        | SW 控制范围                                                                                 |
+| `includeStyleImports` | `boolean` | `true`       | 允许 SW 接管受控 CSS `@import`                                                              |
+| `fallbackOnOpaque`    | `boolean` | `false`      | 为 `no-cors` 跨源请求启用 CORS 探测；可读到非 2xx 时继续 fallback，CORS 不可用则接受 opaque |
+| `cache.enabled`       | `boolean` | `true`       | fallback 成功后写入 Cache API                                                               |
+| `cache.cacheOpaque`   | `boolean` | `false`      | 是否缓存 opaque response                                                                    |
 
 ### fallbackOnOpaque
 

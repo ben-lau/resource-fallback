@@ -262,7 +262,9 @@ try {
       'guide/quick-start',
       'en/guide/quick-start',
       'guide/coverage',
+      'guide/service-worker',
       'en/guide/service-worker',
+      'guide/troubleshooting',
       'en/guide/runtime-events',
       'en/reference/',
       'design/',
@@ -282,6 +284,8 @@ try {
       'changelog',
       'en/changelog',
       'experience/case-studies',
+      'experience/comparison',
+      'en/experience/comparison',
       'en/guide/url-preview',
     ]) {
       const response = await page.goto(server.url + route);
@@ -336,11 +340,16 @@ try {
           }
         }
       }
-      if (route.endsWith('guide/configuration')) {
-        const tables = page.locator('table.rf-config-table');
-        await expect(tables).toHaveCount(5);
+      if (route.endsWith('guide/configuration'))
+        await expect(page.locator('table.rf-config-table')).toHaveCount(5);
+      if (route.endsWith('guide/service-worker'))
+        await expect(page.locator('table.rf-config-table')).toHaveCount(1);
+      const tables = page.locator('.vp-doc table');
+      if (await tables.count()) {
         const wrapped = await tables
-          .locator('td:nth-child(-n+3) .rf-cell-value, th:nth-child(-n+3)')
+          .locator(
+            'th, td code, .rf-compact .rf-cell-value, .rf-config-table td:not(:last-child) .rf-cell-value',
+          )
           .evaluateAll((cells) =>
             cells
               .filter((cell) => {
@@ -353,7 +362,12 @@ try {
               })
               .map((cell) => cell.textContent),
           );
-        expect(wrapped, 'field, type and default must stay on a single line').toEqual([]);
+        expect(wrapped, `wrapped table keys or code on ${route} at ${width}px`).toEqual([]);
+        if (width === 390) {
+          await expect(
+            tables.locator('td:not(:first-child):is(:not([data-label]), [data-label=""])'),
+          ).toHaveCount(0);
+        }
       }
       if (route === 'guide/configuration' && width === 390) {
         const cells = await page

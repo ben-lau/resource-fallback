@@ -103,15 +103,15 @@ resourceFallback({
 });
 ```
 
-| Field                 | Default                                | Notes                                                                                |
-| --------------------- | -------------------------------------- | ------------------------------------------------------------------------------------ |
-| `enabled`             | `true` for object config               | Set `false` to disable from an object config                                         |
-| `path`                | Derived from scope (`/` → `/rf-sw.js`) | Stays inside scope to avoid `Service-Worker-Allowed` header                          |
-| `scope`               | `'/'`                                  | Service Worker control scope                                                         |
-| `includeStyleImports` | `true`                                 | CSS `@import` when referrer matches manifest CSS asset                               |
-| `fallbackOnOpaque`    | `false`                                | CORS-probe cross-origin `no-cors` requests; CORS-unavailable responses remain opaque |
-| `cache.enabled`       | `true`                                 | Cache successful fallback responses; opaque needs `cacheOpaque`                      |
-| `cache.cacheOpaque`   | `false`                                | Whether opaque responses may be cached; disabled by default                          |
+| Field                 | Default      | Notes                                                                                                               |
+| --------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `enabled`             | `true`       | An object enables the worker by default. Set `false` to disable it.                                                 |
+| `path`                | From `scope` | The script sits in the scope directory (e.g. `/` → `/rf-sw.js`), so no `Service-Worker-Allowed` header is required. |
+| `scope`               | `'/'`        | Service Worker control scope                                                                                        |
+| `includeStyleImports` | `true`       | CSS `@import` when referrer matches manifest CSS asset                                                              |
+| `fallbackOnOpaque`    | `false`      | CORS-probe cross-origin `no-cors` requests; CORS-unavailable responses remain opaque                                |
+| `cache.enabled`       | `true`       | Cache successful fallback responses; opaque needs `cacheOpaque`                                                     |
+| `cache.cacheOpaque`   | `false`      | Whether opaque responses may be cached; disabled by default                                                         |
 
 Full reference: [Configuration Reference](./configuration.md#serviceworkeroptions).
 

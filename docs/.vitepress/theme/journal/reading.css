@@ -370,73 +370,45 @@
   border-bottom: 0;
   border-radius: 12px 12px 0 0;
 }
-.VPDoc .vp-doc table {
-  padding: 0;
+.VPDoc .vp-doc .rf-table-scroll {
+  container-type: inline-size;
+  margin: 20px 0;
+  max-width: 100%;
+  overflow-x: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--vp-c-divider) transparent;
 }
-@media (min-width: 640px) {
-  .VPDoc .vp-doc table {
-    display: table;
-    width: 100%;
-    table-layout: auto;
-  }
-  /* Let wide type signatures scroll inside their table, never across the page. */
-  .VPDoc .vp-doc table.rf-config-table {
-    display: block;
-    max-width: 100%;
-    overflow-x: auto;
-  }
-  .VPDoc .vp-doc table.rf-config-table :is(th, td) {
-    padding-inline: clamp(8px, 0.8vw, 12px);
-  }
-  .VPDoc .vp-doc table.rf-config-table :is(th, td):last-child {
-    width: 100%;
-    min-width: 11.5rem;
-  }
-  .VPDoc .vp-doc td:first-child code {
-    white-space: normal;
-  }
-  .VPDoc .vp-doc :is(th, td) {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
+.VPDoc .vp-doc table {
+  display: table;
+  table-layout: auto;
+  width: 100%;
+  margin: 0;
+  padding: 0;
 }
-.VPDoc .vp-doc .rf-config-table :is(th, td):nth-child(-n + 3),
-.VPDoc .vp-doc .rf-config-table td:nth-child(-n + 3) code {
+.VPDoc .vp-doc table :is(th, td) {
+  min-width: 0;
+  padding: 0.8rem clamp(8px, 1.2cqi, 14px);
+  vertical-align: top;
+  border: 0;
+  border-bottom: 1px solid var(--vp-c-divider);
+  line-height: 1.65;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.VPDoc .vp-doc table :is(th, code, kbd, samp, .rf-compact .rf-cell-value) {
   white-space: nowrap;
   word-break: normal;
   overflow-wrap: normal;
 }
-@media (max-width: 639px) {
-  .VPDoc .vp-doc .rf-config-table td:nth-child(-n + 3) .rf-cell-value {
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-}
-@media (max-width: 379px) {
-  .VPDoc .vp-doc .rf-config-table td:nth-child(2) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-  }
-}
-.VPDoc .vp-doc tr {
-  background: transparent;
-  border-color: var(--vp-c-divider);
-}
-.VPDoc .vp-doc tr:nth-child(2n) {
-  background: transparent;
-}
-.VPDoc .vp-doc table :is(th, td) {
-  border: 0;
-  border-bottom: 1px solid var(--vp-c-divider);
-  line-height: 1.65;
-  padding-block: 0.8rem;
+.VPDoc .vp-doc table code {
+  padding-inline: 0.32em;
 }
 .VPDoc .vp-doc table th {
   background: var(--vp-c-bg-soft);
   font-size: 0.875rem;
   font-weight: 640;
+  color: var(--vp-c-text-1);
+  text-align: start;
 }
 .VPDoc .vp-doc table th:first-child {
   border-radius: 8px 0 0 0;
@@ -444,8 +416,83 @@
 .VPDoc .vp-doc table th:last-child {
   border-radius: 0 8px 0 0;
 }
-.VPDoc .vp-doc tbody tr:hover {
-  background: color-mix(in srgb, var(--vp-c-brand-soft) 45%, transparent);
+@media (min-width: 640px) {
+  .VPDoc .vp-doc table tr {
+    background: transparent;
+    border-color: var(--vp-c-divider);
+  }
+  .VPDoc .vp-doc tbody tr:hover {
+    background: color-mix(in srgb, var(--vp-c-brand-soft) 45%, transparent);
+  }
+  .VPDoc .vp-doc table td:not(.rf-compact) {
+    min-width: 10em;
+    text-wrap: pretty;
+  }
+  .VPDoc .vp-doc .rf-config-table :is(th, td):last-child {
+    width: 100%;
+    min-width: 10.5rem;
+  }
+}
+
+/* Keep the header row available to screen readers. On phones, label each
+   value locally and let long identifiers scroll inside their own field. */
+@media (max-width: 639px) {
+  .VPDoc .vp-doc table.rf-option-table {
+    display: block;
+    overflow: visible;
+  }
+  .rf-option-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rf-option-table tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .VPDoc .vp-doc table.rf-option-table tr {
+    display: block;
+    margin: 0;
+    min-width: 0;
+    padding: 12px clamp(10px, 3.75cqi, 16px);
+    border: 1px solid var(--rf-quiet);
+    border-radius: 12px;
+    background: var(--rf-paper);
+  }
+  .VPDoc .vp-doc table.rf-option-table td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 12px;
+    padding: 6px 0;
+    border: 0;
+    font-size: 14px;
+  }
+  .VPDoc .vp-doc table.rf-option-table td:first-child {
+    padding: 2px 0 10px;
+    margin-bottom: 5px;
+    border-bottom: 1px solid var(--rf-quiet);
+    font-size: 16px;
+    font-weight: 650;
+  }
+  .rf-option-table td:not(:first-child)::before {
+    content: attr(data-label);
+    min-width: 4.5rem;
+    color: var(--vp-c-text-2);
+    font-weight: 550;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .rf-option-table .rf-cell-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
 }
 .VPDoc .vp-doc .custom-block {
   border-radius: 0 10px 10px 0;
@@ -500,13 +547,6 @@
   .VPDoc .rf-crumbs {
     margin-bottom: 14px;
     font-size: 12px;
-  }
-  .VPDoc .vp-doc table.rf-option-table td {
-    border: 0;
-    padding-block: 6px;
-  }
-  .VPDoc .vp-doc table.rf-option-table tr {
-    background: var(--vp-c-bg-alt);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
