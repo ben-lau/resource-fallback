@@ -366,8 +366,8 @@ defineExpose({ explain });
           <p>
             {{
               t(
-                '故障由本地模拟，可用地址加载内嵌 CSS。观察器和协调器来自本仓库。分镜按事件顺序回放，播放速度与网络耗时无关。',
-                'Failures are simulated locally. Working candidates load inline CSS through the library’s own observer and coordinator. Playback preserves event order, not network timing.',
+                '故障由本地模拟，可用地址加载站内 CSS 文件。观察器和协调器来自本仓库。分镜按事件顺序回放，播放速度与网络耗时无关。',
+                'Failures are simulated locally. Working candidates load a same-origin stylesheet through the library’s own observer and coordinator. Playback preserves event order, not network timing.',
               )
             }}
           </p>

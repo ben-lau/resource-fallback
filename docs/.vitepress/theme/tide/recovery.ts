@@ -1,3 +1,4 @@
+import { withBase } from 'vitepress';
 import { compileRuntimeConfig } from '../../../../packages/core/src/internal/config';
 import { createRecoveryCoordinator } from '../../../../packages/core/src/internal/coordinator';
 import { createOwnershipRegistry } from '../../../../packages/core/src/internal/ownership';
@@ -37,10 +38,14 @@ export async function record(
   signal: AbortSignal,
 ): Promise<Frame[]> {
   const host = document.createElement('div');
-  host.className = 'rf-tide-' + ++trial;
+  host.className = 'rf-tide-probe';
   host.hidden = true;
+  // Keep the probe same-origin under style-src 'self'. The query isolates each
+  // recording and lets the coordinator swap prefixes without visiting a CDN.
+  const probe = new URL(withBase('/tide/leaf.css'), document.baseURI);
+  trial++;
   const bases = ['a', 'b', 'origin'].map(
-    (key) => 'data:text/css,/*' + host.className + '/' + key + '/',
+    (key) => probe.href + '?run=' + trial + '&route=' + key + '/',
   );
   const site = (url: string) => bases.findIndex((base) => url.startsWith(base));
   const config = compileRuntimeConfig({
@@ -74,14 +79,13 @@ export async function record(
     ownership,
     log,
     sri: 'keep',
-    canRecover: (url) => url.startsWith(bases[0]),
+    canRecover: (url) => !availability[0] && url.startsWith(bases[0]),
   });
   const source = document.createElement('link');
   source.rel = 'stylesheet';
   source.disabled = true;
   source.setAttribute('disabled', '');
-  source.href =
-    bases[0] + 'lazy-b.css*/' + encodeURIComponent('.' + host.className + '{--rf-print:1}');
+  source.href = bases[0] + 'assets/lazy-b.css';
   let attempt = 0,
     current = 0;
   function deliver(link: HTMLLinkElement) {
@@ -89,6 +93,8 @@ export async function record(
     current = site(link.href);
     attempt++;
     if (availability[current]) {
+      // A blocked local stylesheet is a lab error, never a simulated outage.
+      link.addEventListener('error', cancel, { capture: true, once: true });
       link.removeAttribute('disabled');
       link.disabled = false;
     } else link.dispatchEvent(new Event('error'));
@@ -122,6 +128,7 @@ export async function record(
       source.addEventListener(
         'error',
         () => {
+          if (availability.some(Boolean)) return cancel();
           events.push(frame('failed', current, attempt));
           resolve();
         },

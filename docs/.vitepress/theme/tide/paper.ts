@@ -6,6 +6,8 @@ export function pressBook(target: HTMLCanvasElement, sheets: HTMLCanvasElement[]
     depth: true,
     antialias: true,
     powerPreference: 'low-power',
+    // Use the pre-rendered leaf poses when the browser only offers a slow context.
+    failIfMajorPerformanceCaveat: true,
     premultipliedAlpha: true,
   });
   if (!context) return null;
@@ -184,11 +186,11 @@ export function pressBook(target: HTMLCanvasElement, sheets: HTMLCanvasElement[]
   function pageMesh(which: number) {
     const start = indices.length;
     if (which < 3)
-      tile(which === 2 ? 146 : 84, which === 2 ? 166 : 4, (x, y) => [which === 0 ? -x : x, y, 0]);
+      tile(which === 2 ? 108 : 84, which === 2 ? 120 : 4, (x, y) => [which === 0 ? -x : x, y, 0]);
     else {
       for (let side of [0, 1]) {
-        tile(164, 18, (x, z) => [x * 2 - 1, side, z]);
-        tile(2, 18, (y, z) => [side * 2 - 1, y, z]);
+        tile(120, 12, (x, z) => [x * 2 - 1, side, z]);
+        tile(2, 12, (y, z) => [side * 2 - 1, y, z]);
       }
     }
     const count = indices.length - start;

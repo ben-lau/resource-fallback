@@ -12,7 +12,7 @@ import RequestTrace from '../../.vitepress/theme/RequestTrace.vue'
 
 Drag the corner of the [photo journal](../index.md#reel) to the left. When you see blue water under the curl, the replacement stylesheet has arrived. Step forward once. The original `link` receives `load` and the same page turn completes. The player slows down two adjacent events so you can see the difference.
 
-The failed resource is the next route’s **CSS**. The illustrations ship with this site. The lab simulates failed addresses, loads inline CSS for working ones, and records the library’s observer, coordinator and hook events. Recovering an image itself requires the optional [Hybrid Service Worker](./service-worker.md).
+The failed resource is the next route’s **CSS**. The illustrations ship with this site. The lab simulates failed addresses, loads a same-origin stylesheet for working ones, and records the library’s observer, coordinator and hook events. Recovering an image itself requires the optional [Hybrid Service Worker](./service-worker.md).
 
 ## Predict the request count {#predictions}
 

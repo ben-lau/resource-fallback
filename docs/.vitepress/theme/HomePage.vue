@@ -144,13 +144,13 @@ const label = computed(() =>
         : t('翻到下一页', 'Turn the page'),
 );
 let controller: AbortController,
-  raf = 0,
+  timer = 0,
   stamp = 0,
   quick = false,
   resume = false;
 function pause() {
   playing.value = false;
-  cancelAnimationFrame(raf);
+  clearTimeout(timer);
 }
 function seek(v: number) {
   if (compare.value) return;
@@ -166,36 +166,54 @@ function play(rapid = false) {
   if (end.value) position.value = 0.015;
   quick = rapid;
   playing.value = true;
-  stamp = performance.now();
-  function step(now: number) {
+  resetClock();
+  // Keep playback independent of the WebGL loop. A long paint can cross several
+  // event boundaries. Charge each frame its own duration, carrying time over.
+  function step() {
     if (!playing.value) return;
-    const dt = clamp(now - stamp, 0, 100);
+    const now = performance.now();
+    let elapsed = now - stamp;
     stamp = now;
-    const duration = rapid
-      ? {
-          script: 530,
-          miss: 630,
-          retry: 570,
-          fallback: 640,
-          ready: 790,
-          success: 1220,
-          end: 480,
-          failed: 620,
-        }[kind.value]
-      : kind.value === 'retry'
-        ? 1350
-        : 1580;
-    if (!document.hidden && !document.querySelector('.VPLocalSearchBox'))
-      position.value = Math.min(position.value + dt / duration, frames.value.length - 0.01);
-    if (position.value >= frames.value.length - 0.01) pause();
-    else raf = requestAnimationFrame(step);
+    if (!document.hidden && !document.querySelector('.VPLocalSearchBox')) {
+      const last = frames.value.length - 1;
+      let at = position.value;
+      while (at < last && elapsed > 0) {
+        const i = Math.floor(at);
+        const event = frames.value[i].kind;
+        const duration = rapid ? pace[event] : event === 'retry' ? 1350 : 1580;
+        const remaining = (i + 1 - at) * duration;
+        at = elapsed < remaining ? at + elapsed / duration : i + 1;
+        elapsed -= remaining;
+      }
+      if (at >= last) {
+        position.value = last + 0.99;
+        pause();
+        return;
+      }
+      position.value = at;
+    }
+    timer = window.setTimeout(step, 32);
   }
-  raf = requestAnimationFrame(step);
+  step();
+}
+const pace: Record<Frame['kind'], number> = {
+  script: 340,
+  miss: 480,
+  retry: 380,
+  fallback: 480,
+  ready: 520,
+  end: 390,
+  success: 0,
+  failed: 0,
+};
+function resetClock() {
+  stamp = performance.now();
 }
 async function refresh(auto = false, resumeAt?: number) {
   pause();
   ready.value = false;
   error.value = false;
+  if (auto) position.value = 0.015;
   controller?.abort();
   controller = new AbortController();
   const { signal } = controller;
@@ -305,6 +323,7 @@ onMounted(() => {
   motion = matchMedia('(prefers-reduced-motion: reduce)');
   sync();
   motion.addEventListener('change', sync);
+  document.addEventListener('visibilitychange', resetClock);
   window.addEventListener('keydown', keyboard);
   window.addEventListener('keyup', keyup);
   window.addEventListener('blur', release);
@@ -315,6 +334,7 @@ onBeforeUnmount(() => {
   controller?.abort();
   pause();
   motion.removeEventListener('change', sync);
+  document.removeEventListener('visibilitychange', resetClock);
   window.removeEventListener('keydown', keyboard);
   window.removeEventListener('keyup', keyup);
   window.removeEventListener('blur', release);

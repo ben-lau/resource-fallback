@@ -37,7 +37,7 @@ const tag = computed(() => {
     fallback: i === 1 ? t('切换备用站', 'Try backup') : t('切换源站', 'Try origin'),
     ready: t('样式已加载', 'CSS loaded'),
     end: t('重试已用尽', 'Exhausted'),
-    success: i ? name + t(' 加载成功', ' loaded') : t('首次加载成功', 'First try'),
+    success: i ? name + t(' 加载成功', ' loaded') : t('主 CDN 加载成功', 'Primary loaded'),
     failed: t('翻页失败', 'Turn failed'),
   }[kind];
 });
@@ -120,20 +120,21 @@ function settle() {
     props.reduced || props.compare || !visible
       ? 0
       : complete.value
-        ? Math.max(210, (1 - progress) * 2100)
+        ? clamp((1 - progress) * 1550, 210, 880)
         : progress > 0.8
           ? 640
           : 400;
   if (!duration) {
     progress = pose.value;
     ink = Number(loaded.value);
+    paint(progress);
   }
   schedule();
 }
 function tick(now: number) {
   raf = 0;
   if (!live || !visible || document.hidden) return;
-  const dt = Math.min(96, now - last);
+  const dt = clamp(now - last, 0, 96);
   const active =
     gesture?.drag ||
     Math.abs(progress - pose.value) > 0.0001 ||
@@ -215,6 +216,7 @@ function setup() {
     draw = null;
   }
   real.value = !!draw;
+  if (!draw) sheets = [];
   measure();
 }
 function lost(event: Event) {
@@ -335,7 +337,7 @@ onBeforeUnmount(() => {
   intersection.disconnect();
   cancelAnimationFrame(raf);
   document.removeEventListener('visibilitychange', schedule);
-  canvas.value?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  if (draw) canvas.value?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
   draw = null;
   sheets = [];
 });

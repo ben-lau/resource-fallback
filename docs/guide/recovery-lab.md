@@ -12,7 +12,7 @@ import RequestTrace from '../.vitepress/theme/RequestTrace.vue'
 
 在[摄影集](../index.md#reel)上往左拖。露出水下的蓝色时，替换的样式已经到达。再前进一帧，原来的 `link` 收到 `load`，之前卡住的那次翻页得以继续。两帧之间的停顿是为了让你看清事件顺序。
 
-这次故障发生在翻页模块的 **CSS** 上。鲸鱼图片是随站点提供的素材。实验模拟不可用地址的失败，让可用地址加载内嵌 CSS，并用仓库中的观察器、协调器和钩子记录过程。图片本身的恢复需要另行启用 [Hybrid Service Worker](./service-worker.md)。
+这次故障发生在翻页模块的 **CSS** 上。鲸鱼图片是随站点提供的素材。实验模拟不可用地址的失败，让可用地址加载站内的 CSS 文件，并用仓库中的观察器、协调器和钩子记录过程。图片本身的恢复需要另行启用 [Hybrid Service Worker](./service-worker.md)。
 
 ## 换一个开关，先猜请求数 {#predictions}
 

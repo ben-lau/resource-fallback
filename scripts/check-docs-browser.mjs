@@ -26,6 +26,83 @@ const report = { pages: [], searches: [], interactions: [], failures: [] };
 
 try {
   browser = await chromium.launch({ executablePath });
+  // Let each turn finish on its own. Seeking to End would mask lost playback time.
+  const playback = await browser.newPage({ viewport: { width: 1214, height: 1040 } });
+  playback.on('pageerror', (error) => report.failures.push(error.message));
+  await playback.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+      return type === 'webgl2' ? null : original.call(this, type, ...options);
+    };
+    window.requestAnimationFrame = (callback) => setTimeout(() => callback(performance.now()), 250);
+    window.cancelAnimationFrame = clearTimeout;
+  });
+  await playback.goto(server.url);
+  const sources = playback.locator('#sources button');
+  await expect(playback.locator('#replay')).toBeEnabled();
+  // Start at 011. Each switch changes exactly one host. Exercise slow playback
+  // before applying a same-origin-only stylesheet policy for the remaining turns.
+  for (const [switchIndex, availability, length, result] of [
+    [1, '001', 10, '源站'],
+    [2, '000', 12, '翻页失败'],
+    [0, '100', 2, '主 CDN'],
+    [2, '101', 2, '主 CDN'],
+    [1, '111', 2, '主 CDN'],
+    [2, '110', 2, '主 CDN'],
+    [0, '010', 7, '备用 CDN'],
+    [2, '011', 7, '备用 CDN'],
+  ]) {
+    await sources.nth(switchIndex).click();
+    const success = availability !== '000';
+    expect(
+      await sources.evaluateAll((buttons) =>
+        buttons.map((el) => Number(el.getAttribute('aria-checked') === 'true')).join(''),
+      ),
+    ).toBe(availability);
+    const film = playback.locator('#timeline');
+    await expect(film, availability).toHaveAttribute('aria-valuemax', String(length));
+    await expect(film, availability).toHaveAttribute('aria-valuenow', String(length), {
+      timeout: 7000,
+    });
+    await expect(playback.locator('#folio')).toHaveAttribute(
+      'data-kind',
+      success ? 'success' : 'failed',
+    );
+    await expect(playback.locator('#inspect')).toContainText(result);
+    await expect(playback.locator('#replay')).toHaveText(success ? '再翻一次' : '重试翻页');
+    await expect(playback.locator('#pageState')).toContainText(success ? '03 — 04' : '01 — 02');
+    await expect(playback.locator('.flatBook')).toHaveAttribute(
+      'src',
+      success ? /page-14\.webp$/ : /page-0\.webp$/,
+    );
+    if (availability === '001') {
+      await playback.evaluate(() => {
+        const policy = document.createElement('meta');
+        policy.httpEquiv = 'Content-Security-Policy';
+        policy.content = "style-src 'self' 'unsafe-inline'";
+        document.head.append(policy);
+      });
+    }
+  }
+  // Interrupt a pending success with several switches in the same event loop.
+  await sources.evaluateAll((buttons) => {
+    for (const i of [0, 2, 1, 0, 2]) buttons[i].click();
+  });
+  await expect(playback.locator('#inspect')).toHaveText(/源站.*成功/, { timeout: 7000 });
+  await expect(playback.locator('#lineTide')).toContainText('7 次请求');
+  const probe = /\/tide\/leaf\.css\?/;
+  await playback.route(probe, (route) => route.abort());
+  await sources.first().click();
+  await expect(playback.getByRole('alert')).toContainText('本地演示样式');
+  await expect(playback.locator('#folio')).not.toHaveAttribute('data-kind', 'failed');
+  await playback.unroute(probe);
+  await playback.locator('#replay').click();
+  await expect(playback.locator('#inspect')).toHaveText(/主 CDN.*成功/);
+  await playback.close();
+  report.interactions.push(
+    'All eight host combinations at 4 fps, same-origin CSS and interrupted playback',
+  );
+
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
     origin: new URL(server.url).origin,
