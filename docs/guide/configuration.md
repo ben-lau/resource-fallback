@@ -39,7 +39,7 @@ Vite 与 Webpack 插件的配置类型 `ViteResourceFallbackOptions` / `WebpackP
 
 ::: tip rule `base` 与 Vite `base`
 
-Vite 的配置项 `base` 与 `FallbackRule.base` 同名：文中分别称为 Vite `base` 与 rule `base`。Vite `base` / Webpack `publicPath` 应等于 `rules[].base`。`base` 与 `urls` 可以不同——`base` 管首轮加载前缀，`urls` 管失败后的回退链。不再支持 RegExp / 函数匹配。
+`rules[].base` 匹配资源首轮加载 URL 的前缀，`urls` 定义回退链。配置时以实际生成的 URL 为准，规则可以只覆盖某个资源目录。接入 [Vite 动态导入回退](./vite.md) 时，至少一条规则的规范化前缀应与 Vite `base` 相等。
 :::
 
 当前页面侧规则与熔断行为需要精确理解：
@@ -47,6 +47,14 @@ Vite 的配置项 `base` 与 `FallbackRule.base` 同名：文中分别称为 Vit
 - `window.__RF__.url(filename)` 使用配置中声明的第一条规则的 `base` 构造首轮 URL，不感知熔断状态；
 - 一次恢复会先根据初始 URL 选中一条规则，再沿该规则的有序 `urls` 候选继续 retry / fallback；
 - 未设置 `FallbackRule.circuit` 的规则按 host 共享 `defaults.circuit` 的状态。设置该字段后，规则按自身 `base` 隔离状态，并继承未覆盖的默认选项。
+
+## 构建期诊断 {#build-diagnostics}
+
+Vite 和 Webpack 插件使用与页面运行时相同的规则校验。重复前缀、空候选列表和非法重试或超时等配置会在构建时终止，并指出对应字段。
+
+生产构建生成 HTML 时，插件会检查其中的脚本和样式网络地址，包括 `renderBuiltUrl` 或 `html-webpack-plugin` 写入的静态路径。本页检查范围内的地址均为 HTTP(S) 或根相对 URL，且全部落在规则之外时，构建会给出带示例 URL 的提示。只覆盖部分资源的规则仍可正常使用。
+
+页面相对路径、动态 chunk 和 Hybrid SW 子资源可在部署后按[发布验收](./deployment.md#verification)核对真实请求。
 
 ## RetryOptions：重试配置 {#retryoptions}
 

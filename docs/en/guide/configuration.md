@@ -39,7 +39,7 @@ Both Vite (`ViteResourceFallbackOptions`) and Webpack (`WebpackPluginOptions`) p
 
 ::: tip rule `base` vs Vite `base`
 
-Vite's config `base` and `FallbackRule.base` share a name: call them Vite `base` vs rule `base` in prose. Vite `base` / Webpack `publicPath` should equal `rules[].base`. `base` and `urls` may differ — `base` is the first-load prefix; `urls` is the fallback chain. RegExp / function matchers are no longer supported.
+`rules[].base` matches the initial resource URL prefix, and `urls` defines the fallback chain. A rule can cover a single directory in the build output. To enable [Vite dynamic import recovery](./vite.md), at least one normalized rule prefix must equal Vite's `base`.
 :::
 
 Current page-side rule and circuit behavior is more specific than the public type suggests:
@@ -47,6 +47,14 @@ Current page-side rule and circuit behavior is more specific than the public typ
 - `window.__RF__.url(filename)` builds the initial URL from the first declared rule's `base`; it is not circuit-aware;
 - a recovery session first selects one rule from the initial URL, then walks that rule's ordered `urls` candidates;
 - Rules without a `FallbackRule.circuit` override share host state under `defaults.circuit`. A rule with that field stores state separately under its own `base` and inherits any unspecified options.
+
+## Build-time diagnostics {#build-diagnostics}
+
+The Vite and Webpack plugins use the same rule validation as the page runtime. Duplicate prefixes, empty candidate lists, and invalid retry or timeout values fail the build with an error identifying the field.
+
+When generating production HTML, the plugins check network URLs for scripts and stylesheets, including static paths written by `renderBuiltUrl` or `html-webpack-plugin`. A warning with an example URL appears when every checked URL on the page is HTTP(S) or root-relative and falls outside the configured rule prefixes. A rule can intentionally cover only part of the output.
+
+Use the [release verification steps](./deployment.md#verification) to check deployed requests for document-relative URLs, dynamic chunks, and Hybrid SW subresources.
 
 ## RetryOptions: retries {#retryoptions}
 

@@ -30,6 +30,8 @@ If only a route fails, start with that route's JS and CSS requests. Handle termi
 
 ## Check the runtime and rule match {#rule-match}
 
+Look for a [`rules[].base` warning](./configuration.md#build-diagnostics) in the build log. Use its example URL to check the deployment prefix.
+
 1. In Network, find the first failed URL, including its path. Compare it with the build's Vite `base` or Webpack `output.publicPath`, then check which `rules[].base` matches the actual request. The longest matching prefix wins.
 2. Check the built HTML and Console. Confirm that the runtime installed and check the [kill switch](./csp-sri.md) settings. With `externalRuntime`, verify the runtime URL, `script-src` authorization, and the version of any self-hosted runtime.
 3. Register [event listeners](./runtime-events.md) before triggering the lazy load. By default, Vite enables full dynamic import recovery in production builds. Follow the [verification steps](./quick-start.md#verification) to reproduce it.

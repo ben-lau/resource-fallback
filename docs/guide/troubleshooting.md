@@ -30,6 +30,8 @@ outline: [2, 3]
 
 ## 确认运行时和规则匹配 {#rule-match}
 
+先看构建日志里的 [`rules[].base` 提示](./configuration.md#build-diagnostics)。提示中的示例 URL 可以用来核对部署前缀。
+
 1. 在 Network 找到首次失败的 URL，包含完整路径。Vite 对照构建配置的 `base`，Webpack 对照 `output.publicPath`，再核对 `rules[].base` 是否匹配实际发出的 URL。多条规则命中时优先匹配最长前缀。
 2. 检查产出的 HTML 和 Console，确认 runtime 已完成安装，并核对 [Kill Switch](./csp-sri.md) 的配置。使用 `externalRuntime` 时，检查 runtime URL、`script-src` 授权以及自托管文件与 HTML 的版本是否匹配。
 3. 在触发懒加载前注册 [事件监听](./runtime-events.md)。Vite 默认只在构建模式启用完整的动态导入回退，按[快速开始的验证步骤](./quick-start.md#验证)复现。
