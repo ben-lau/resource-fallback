@@ -8,14 +8,9 @@ Production recommendations for configuring, debugging, and operating resource-fa
 
 ## Rule configuration
 
-### Align rule `base` with Vite `base` / `publicPath`
+### Match initial resource URLs {#align-rule-base-with-vite-base-publicpath}
 
-| Build tool | Align rule `base` with |
-| ---------- | ---------------------- |
-| Vite       | Vite `base`            |
-| Webpack    | `output.publicPath`    |
-
-If the first resource URL does not match the rule `base`, the runtime never enters retry/fallback. Vite's config `base` and `FallbackRule.base` share a name — keep them equal in practice.
+Set a rule's `base` to the initial resource URL prefix you want to protect. A rule can cover a single directory. [Vite dynamic import recovery](./vite.md) requires at least one rule's `base` to equal Vite's `base` after trailing-slash normalization.
 
 ### urls order is fallback order
 

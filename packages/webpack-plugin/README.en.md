@@ -40,7 +40,7 @@ module.exports = {
 };
 ```
 
-> **Important**: `output.publicPath` should equal `rules[].base` (rule `base`).
+> Match the initial resource URLs with `rules[].base`. A rule can cover the full asset prefix or a single directory. If `html-webpack-plugin` sets a custom `publicPath`, use the URLs from the generated entry tags.
 
 ## How It Works
 

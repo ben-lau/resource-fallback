@@ -46,6 +46,8 @@ The origin fallback path must actually serve the file instead of forwarding back
 
 Set `externalRuntime: true` to have Vite and Webpack emit `__rf/runtime.<hash>.js`. Publish that file alongside the HTML on the page origin. The filename changes with the runtime content, so the HTML can reference the runtime from its build.
 
+Automatic installation uses the generated classic `<script>` and its `data-rf-config` reference. If you load the runtime as a module in a custom setup, call `window.__RF__.install(config)` before the application entry runs.
+
 For a same-origin absolute asset prefix such as `/app/`, the runtime URL uses that prefix. With a CDN or relative asset prefix, the runtime URL is relative to the generated HTML file. If a SPA serves the same HTML at several route depths, use an absolute same-origin prefix or set an explicit runtime URL. If `<base href>` changes how the generated URL resolves, use `externalRuntimePath` to supply the full URL to a self-hosted runtime.
 
 The default `head-prepend` places the runtime early in `<head>`. If you select `head-append`, ensure the application entry runs after the runtime installs.

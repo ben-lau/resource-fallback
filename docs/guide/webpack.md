@@ -43,7 +43,7 @@ module.exports = {
 ```
 
 ::: tip 重要
-`output.publicPath` 应当与 `rules[].base`（rule `base`）保持一致。
+按实际的首轮资源 URL 设置 `rules[].base`。使用固定的 `output.publicPath` 时，可以覆盖整个前缀或其中一个目录。若 `html-webpack-plugin` 为入口标签使用了单独的 `publicPath`，请按生成的 URL 配置这些资源的规则。
 :::
 
 完整配置选项见 [配置参考](./configuration.md)。

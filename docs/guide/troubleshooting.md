@@ -33,7 +33,7 @@ outline: [2, 3]
 先看构建日志里的 [`rules[].base` 提示](./configuration.md#build-diagnostics)。提示中的示例 URL 可以用来核对部署前缀。
 
 1. 在 Network 找到首次失败的 URL，包含完整路径。Vite 对照构建配置的 `base`，Webpack 对照 `output.publicPath`，再核对 `rules[].base` 是否匹配实际发出的 URL。多条规则命中时优先匹配最长前缀。
-2. 检查产出的 HTML 和 Console，确认 runtime 已完成安装，并核对 [Kill Switch](./csp-sri.md) 的配置。使用 `externalRuntime` 时，检查 runtime URL、`script-src` 授权以及自托管文件与 HTML 的版本是否匹配。
+2. 检查产出的 HTML 和 Console，确认 runtime 已完成安装，并核对 [Kill Switch](./csp-sri.md) 的配置。使用 `externalRuntime` 时，检查 runtime URL、`script-src` 授权及自托管文件的版本。若报 `invalid JSON in external runtime config`，按错误中给出的 ID 检查部署后 HTML 中的配置块。
 3. 在触发懒加载前注册 [事件监听](./runtime-events.md)。Vite 默认只在构建模式启用完整的动态导入回退，按[快速开始的验证步骤](./quick-start.md#验证)复现。
 
 出现 `rf:retry` 后，如果同一 URL 已恢复，预期下一条终态事件是 `rf:success`。将 `retry.max` 设为 `0` 时，匹配的加载失败可以直接进入候选切换。

@@ -38,7 +38,7 @@ export default defineConfig({
 ```
 
 ::: tip Important
-Vite `base` should equal `rules[].base` (rule `base`) so build output URLs hit the rule.
+`rules[].base` matches an initial resource URL prefix. Dynamic import recovery requires at least one rule's `base` to equal Vite's `base` after trailing-slash normalization.
 :::
 
 Full options: [Configuration Reference](./configuration.md).

@@ -46,6 +46,8 @@ resourceFallback({
 
 设置 `externalRuntime: true` 后，Vite 和 Webpack 会在构建目录生成 `__rf/runtime.<hash>.js`。将这个文件与 HTML 一起发布到页面所在站点。文件名随内容变化，HTML 可以引用与本次构建匹配的 runtime。
 
+自动安装依赖生成的经典 `<script>` 和它的 `data-rf-config` 引用。若自行以模块方式加载 runtime，请在应用入口运行前显式调用 `window.__RF__.install(config)`。
+
 应用资源使用 `/app/` 等同源绝对前缀时，外链 runtime 的 URL 也会以该前缀开头。应用资源使用 CDN 或相对前缀时，runtime URL 按生成的 HTML 文件位置计算。若 SPA 将同一个 HTML 用于不同层级的路由，可以使用同源绝对前缀，或显式指定 runtime URL。若 `<base href>` 改变了生成地址的解析结果，可用 `externalRuntimePath` 指定完整的自托管 URL。
 
 默认的 `head-prepend` 会把 runtime 放在 `<head>` 的前部。选择 `head-append` 时，请确保应用入口在 runtime 完成安装后执行。

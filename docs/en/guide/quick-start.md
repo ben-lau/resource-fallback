@@ -47,8 +47,8 @@ export default defineConfig({
 });
 ```
 
-::: tip Align rule `base` with Vite `base`
-`rules[].base` (rule `base`) should equal Vite `base` so build output URLs hit the rule.
+::: tip Vite dynamic import recovery
+`rules[].base` matches an initial resource URL prefix. [Dynamic import recovery](./vite.md) requires at least one rule's `base` to equal Vite's `base` after trailing-slash normalization.
 :::
 
 ## Minimal Webpack config
@@ -80,8 +80,8 @@ module.exports = {
 The Webpack plugin relies on `html-webpack-plugin` to inject the runtime automatically. If your project does not use it, inject the runtime manually via `@resource-fallback/core`.
 :::
 
-::: tip Align rule `base` with publicPath
-`rules[].base` (rule `base`) should equal `output.publicPath`.
+::: tip Match Webpack asset URLs
+Set `rules[].base` from the initial resource URLs. With a fixed `output.publicPath`, a rule can cover that prefix or a single directory within it.
 :::
 
 ## Verification
@@ -149,7 +149,7 @@ pnpm --filter @resource-fallback-example/webpack-react start   # http://127.0.0.
 
 ## Getting started notes
 
-1. **Align `rules[].base` with the emitted asset prefix** — Vite: Vite `base`; Webpack: `output.publicPath`. If the initial resource URL does not match the rule `base`, the runtime will not enter retry/fallback.
+1. **Match initial resource URL prefixes with `rules[].base`**. Configure rules for the directories you want to protect.
 2. **`urls` order is fallback order** — recommended: backup CDN → self-hosted static origin → same-origin `'/'`. The last entry is usually same-origin to avoid hitting a broken CDN again.
 3. **Vite dev is not the main verification target** — the dev server uses native ESM; dynamic `import()` failures cannot be fully intercepted. Use `vite build && vite preview` or the example E2E tests.
 4. **Add your own UI fallback for entry resource failures** — if the entry bundle exhausts all candidate URLs, React/Vue has not started yet. Add a lightweight `rf:error` listener in `index.html`.

@@ -40,7 +40,7 @@ module.exports = {
 };
 ```
 
-> **重要**：`output.publicPath` 应当与 `rules[].base`（rule `base`）保持一致。
+> 按实际的首轮资源 URL 设置 `rules[].base`，可以覆盖整个资源前缀，也可以只覆盖一个目录。若 `html-webpack-plugin` 自定义了 `publicPath`，请按生成的入口标签选择前缀。
 
 ## 工作原理
 

@@ -171,7 +171,7 @@ module.exports = {
 
 ### Getting Started Notes
 
-1. **Align `rules[].base` with the emitted asset prefix**: for Vite, align it with Vite `base`; for Webpack, align it with `output.publicPath`. If the initial resource URL does not match the rule `base`, the runtime will not enter retry/fallback.
+1. **Match initial resource URLs with `rules[].base`**. A rule can cover a single directory. Vite dynamic import recovery requires at least one rule's `base` to equal Vite's `base` after trailing-slash normalization.
 2. **`urls` order is fallback order**: a common order is backup CDN → self-hosted static origin → same-origin fallback `'/'`. The last entry is usually same-origin to avoid hitting a broken CDN again.
 3. **Vite dev is not the main verification target**: the dev server uses native ESM, so dynamic `import()` failures cannot be fully intercepted. Use `vite build && vite preview` or the example E2E tests to verify fallback behavior.
 4. **Add your own UI fallback for entry resource failures**: for both Vite and Webpack, if the entry bundle exhausts all candidate URLs, React/Vue has not started yet. Add a lightweight `rf:error` listener in `index.html` to show a degraded message.
@@ -211,7 +211,7 @@ Full TypeScript types: [`packages/core/src/types.ts`](packages/core/src/types.ts
 | `retry`   | `RetryOptions`   | See below    | Override retry config for this rule                                                                                                                                                                                                      |
 | `circuit` | `CircuitOptions` | See below    | Override circuit breaker config for this rule                                                                                                                                                                                            |
 
-> Vite's config `base` and `FallbackRule.base` share a name: call them Vite `base` vs rule `base` in prose. Vite `base` / Webpack `publicPath` should equal `rules[].base`.
+> Vite's `base` sets the default asset URL prefix. A rule's `base` selects the initial resource URLs that use its fallback chain.
 
 Page runtime rules and state
 
@@ -407,7 +407,7 @@ Open DevTools → Network to observe the complete retry → fallback → origin 
 ## Best Practices
 
 1. **`urls` order is fallback order** — recommended: backup CDN → self-hosted CDN → origin (`/`)
-2. **rule `base` should equal Vite `base` / Webpack `publicPath`** — ensures first-load resource URLs match the rule
+2. **Set rule `base` from the actual asset URLs** — use the directory you want to protect as the matching prefix
 3. **Use relative paths for origin fallback** — avoids hitting the CDN again (e.g. `'/'`)
 4. **Keep `debug: 'auto'` in production** — set `localStorage.__RF_DEBUG__ = '1'` for on-the-fly debugging
 5. **Don't set `retry.max` too high** — excessive retries increase user wait time; 1–3 is recommended
@@ -485,7 +485,7 @@ Upcoming improvements, optimizations, and known limitations, sorted by priority:
 
 - [ ] **Chrome DevTools extension** — visualize fallback chains, circuit breaker state, event timeline
 - [ ] **Performance metrics** — built-in `performance.mark` / `performance.measure` to quantify fallback impact on load time
-- [ ] **Config validation** — build-time check whether `rules[].base` aligns with Vite `base` / Webpack `publicPath`
+- [x] **[Build-time configuration diagnostics](./docs/en/guide/configuration.md#build-diagnostics)** — validate rules and check script and stylesheet URLs in generated HTML
 - [ ] **Better logging** — distinguish debug / info / warn / error levels, support custom logger
 
 ### Documentation

@@ -47,8 +47,8 @@ export default defineConfig({
 });
 ```
 
-::: tip rule `base` 与 Vite `base` 对齐
-`rules[].base`（rule `base`）应当与 Vite `base` 保持一致，确保构建产物的 URL 能被规则匹配。
+::: tip Vite 动态导入回退
+`rules[].base` 匹配首轮资源 URL 的前缀。启用[动态导入回退](./vite.md)时，至少一条规则的 `base` 须在规范化尾斜杠后等于 Vite `base`。
 :::
 
 ## Webpack 最小配置
@@ -80,8 +80,8 @@ module.exports = {
 Webpack 插件依赖 `html-webpack-plugin` 自动注入运行时。如果项目不使用它，需要通过 `@resource-fallback/core` 手动注入 runtime。
 :::
 
-::: tip rule `base` 与 publicPath 对齐
-`rules[].base`（rule `base`）应当与 `output.publicPath` 保持一致。
+::: tip 匹配 Webpack 资源 URL
+按实际的首轮资源 URL 设置 `rules[].base`。使用固定的 `output.publicPath` 时，可以覆盖整个前缀或其中一个目录。
 :::
 
 ## 验证
@@ -149,7 +149,7 @@ pnpm --filter @resource-fallback-example/webpack-react start   # http://127.0.0.
 
 ## 上手注意点
 
-1. **`rules[].base` 要对齐构建产物前缀** — Vite 对齐 Vite `base`，Webpack 对齐 `output.publicPath`。如果首次资源 URL 匹配不上 rule `base`，运行时不会进入 retry/fallback。
+1. **`rules[].base` 匹配首轮资源 URL 的前缀**。只为需要保护的资源目录配置规则。
 2. **`urls` 顺序就是回退顺序** — 建议写成备用 CDN → 自建静态源 → 回源 `'/'`。最后一个通常放同源回源，避免主 CDN 故障时再次命中 CDN。
 3. **Vite dev 不是主要验证环境** — dev server 使用原生 ESM，动态 `import()` 失败无法完整拦截；请用 `vite build && vite preview` 或示例里的 E2E 验证。
 4. **入口资源失败要自己兜底 UI** — 入口 bundle 如果所有候选 URL 都失败，React/Vue 还没启动；建议在 `index.html` 加一个轻量 `rf:error` 监听显示降级文案。

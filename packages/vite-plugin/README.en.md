@@ -35,7 +35,7 @@ export default defineConfig({
 });
 ```
 
-> **Important**: Vite `base` should equal `rules[].base` (rule `base`) so build output URLs hit the rule. URL rewriting runs only when both sides match after trailing-slash normalization (`ensureTrailingSlash(viteBase) === ensureTrailingSlash(r.base)`).
+> `rules[].base` matches initial resource URL prefixes and can cover a single directory. The plugin rewrites dynamic imports only if at least one rule's `base` equals Vite's `base` after trailing-slash normalization.
 
 ## How It Works
 

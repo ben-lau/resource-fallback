@@ -38,7 +38,7 @@ export default defineConfig({
 ```
 
 ::: tip 重要
-Vite `base` 应当与 `rules[].base`（rule `base`）保持一致，确保构建产物的 URL 能被规则匹配。
+`rules[].base` 匹配首轮资源 URL 的前缀。启用动态导入回退时，至少一条规则的 `base` 须在规范化尾斜杠后等于 Vite `base`。
 :::
 
 完整配置选项见 [配置参考](./configuration.md)。

@@ -43,7 +43,7 @@ module.exports = {
 ```
 
 ::: tip Important
-`output.publicPath` should equal `rules[].base` (rule `base`).
+Set `rules[].base` from the initial resource URLs. With a fixed `output.publicPath`, a rule can cover that prefix or a single directory within it. If `html-webpack-plugin` uses its own `publicPath` for entry tags, configure those resources' rules using the generated URLs.
 :::
 
 Full options: [Configuration Reference](./configuration.md).

@@ -171,7 +171,7 @@ module.exports = {
 
 ### 上手注意点
 
-1. **`rules[].base` 要对齐构建产物前缀**：Vite 对齐 Vite `base`，Webpack 对齐 `output.publicPath`。如果首次资源 URL 匹配不上 rule `base`，运行时不会进入 retry/fallback。
+1. **用 `rules[].base` 匹配首轮资源 URL**。单条规则可以只覆盖一个目录。启用 Vite 动态导入回退时，至少一条规则的 `base` 须在规范化尾斜杠后等于 Vite `base`。
 2. **`urls` 顺序就是回退顺序**：建议写成备用 CDN → 自建静态源 → 回源 `'/'`。最后一个通常放同源回源，避免主 CDN 故障时再次命中 CDN。
 3. **Vite dev 不是主要验证环境**：dev server 使用原生 ESM，动态 `import()` 失败无法完整拦截；请用 `vite build && vite preview` 或示例里的 E2E 验证。
 4. **入口资源失败要自己兜底 UI**：无论 Vite 还是 Webpack，入口 bundle 如果所有候选 URL 都失败，React/Vue 还没启动；建议在 `index.html` 加一个轻量 `rf:error` 监听显示降级文案。
@@ -211,7 +211,7 @@ module.exports = {
 | `retry`   | `RetryOptions`   | 见下表   | 覆盖该规则的重试配置                                                                                                                                         |
 | `circuit` | `CircuitOptions` | 见下表   | 覆盖该规则的熔断配置                                                                                                                                         |
 
-> Vite 的配置项 `base` 与 `FallbackRule.base` 同名：文中分别称为 Vite `base` 与 rule `base`。Vite `base` / Webpack `publicPath` 应等于 `rules[].base`。
+> Vite `base` 设置构建产物的默认 URL 前缀。rule `base` 决定哪些首轮资源 URL 进入该规则的回退链。
 
 当前页面侧有三个容易误解的限制：
 
@@ -407,7 +407,7 @@ pnpm --filter @resource-fallback-example/webpack-react start   # http://127.0.0.
 ## 最佳实践
 
 1. **`urls` 顺序就是回退顺序** — 建议依次写入：备用 CDN → 自建 CDN → 回源（`/`）
-2. **rule `base` 应等于 Vite `base` / Webpack `publicPath`** — 确保首次加载的资源 URL 能被规则匹配
+2. **按产物的实际 URL 设置 rule `base`** — 以要保护的资源目录作为匹配前缀
 3. **回源 URL 使用相对路径** — 避免再次遇到 CDN 故障（如 `'/'`）
 4. **生产环境保持 `debug: 'auto'`** — 线上排查时设置 `localStorage.__RF_DEBUG__ = '1'` 即可看日志
 5. **`retry.max` 不宜过大** — 过多重试会延长用户等待时间，建议 1~3 次
@@ -485,7 +485,7 @@ pnpm add "https://pkg.pr.new/ben-lau/resource-fallback/@resource-fallback/core@m
 
 - [ ] **Chrome DevTools 扩展** — 可视化展示回退链路、熔断器状态、事件时间线
 - [ ] **性能指标上报** — 内置 `performance.mark` / `performance.measure`，量化回退对加载时间的影响
-- [ ] **配置校验** — 构建时校验 `rules[].base` 与 Vite `base` / Webpack `publicPath` 是否对齐，提前发现配置错误
+- [x] **[构建期配置诊断](./docs/guide/configuration.md#build-diagnostics)** — 校验规则，检查生成 HTML 中的脚本和样式表 URL
 - [ ] **更完善的日志** — 区分 debug / info / warn / error 级别，支持自定义 logger
 
 ### 文档
