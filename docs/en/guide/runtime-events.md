@@ -6,6 +6,8 @@ title: Runtime Events
 
 resource-fallback exposes DOM CustomEvents and optional JS function hooks for monitoring, alerting, and degraded UI. In auto-injected setups, prefer DOM events because function values in build config are dropped during serialization.
 
+<EventReader />
+
 ## Event reference
 
 | Event         | When fired                                           | `detail` fields         |

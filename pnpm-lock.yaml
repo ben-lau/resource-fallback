@@ -84,6 +84,9 @@ importers:
       vitest:
         specifier: ~4.0.18
         version: 4.0.18(@types/node@22.19.17)(jiti@2.6.1)(jsdom@25.0.1)(terser@5.46.2)(yaml@2.9.0)
+      vue:
+        specifier: ^3.5.33
+        version: 3.5.33(typescript@5.9.3)
 
   examples/vite-vue:
     dependencies:

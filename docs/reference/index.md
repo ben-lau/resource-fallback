@@ -7,7 +7,7 @@ description: 按插件配置、浏览器运行时、Node 构建工具与 Service
 
 从要完成的任务找到接口，再进入完整类型参考。自动注入的业务接入通常只需要插件配置与 DOM 事件。
 
-[展开事件查看字段](../guide/recovery-lab.md#events)，或[按资源类型查找处理入口](../design/architecture.md#ownership-lab)。
+<EventReader />
 
 ## 插件配置
 

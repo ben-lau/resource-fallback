@@ -6,6 +6,8 @@ title: 简介
 
 Resource Fallback 为 Vite 和 Webpack 构建的 JavaScript 和 CSS 资源提供运行时恢复。加载失败时，它先重试原地址，再按配置切换 CDN，最后可以回到页面源站。
 
+<StyleWipe />
+
 ## 什么是 resource-fallback
 
 在构建配置中注册插件，插件会注入运行时。React.lazy、Vue 异步组件和懒加载路由可以沿用现有写法。需要恢复图片、字体等子资源时，可以启用 [Hybrid Service Worker](./service-worker.md)。

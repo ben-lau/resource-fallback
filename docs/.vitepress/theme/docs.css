@@ -15,22 +15,6 @@
   .VPContent > .VPDoc {
     padding-block-start: 2rem;
   }
-
-  .VPSidebar {
-    border-inline-end: 1px solid var(--vp-c-divider);
-  }
-
-  .VPSidebar .curtain {
-    top: calc(-1 * var(--vp-nav-height));
-  }
-
-  .VPSidebar .nav {
-    padding-block-start: 0.75rem;
-  }
-
-  .VPSidebar .nav .group {
-    width: calc(var(--vp-sidebar-width) - 3.25rem);
-  }
 }
 
 @media (min-width: 1280px) {
@@ -58,50 +42,12 @@
 
   .VPDoc .aside-content {
     min-height: 0;
-    padding: 2.875rem 0 1rem;
+    padding: 0 0 1rem;
   }
 
   .VPDoc .aside-curtain {
     display: none;
   }
-}
-
-.VPSidebar .group + .group {
-  border-block-start: 0;
-  padding-block-start: 0.5rem;
-}
-
-.VPSidebarItem.level-0 > .item > .text {
-  margin-block-end: 0.25rem;
-  color: var(--vp-c-text-1);
-  font-size: 0.9375rem;
-  font-weight: 700;
-}
-
-.VPSidebarItem.is-link > .item > .link {
-  min-width: 0;
-  min-height: 2.125rem;
-  padding-inline: 0.625rem;
-  border-radius: var(--rf-radius);
-}
-
-.VPSidebarItem.is-link > .item > .link:hover {
-  background: var(--vp-c-bg-soft);
-}
-
-.VPSidebarItem.is-active > .item > .link,
-.VPSidebarItem.is-active > .item > .link:hover {
-  background: var(--vp-c-brand-soft);
-}
-
-.VPSidebarItem.is-active > .item > .link .text {
-  font-weight: 660;
-}
-
-.VPDocAsideOutline .outline-title {
-  color: var(--vp-c-text-1);
-  font-size: 1rem;
-  font-weight: 700;
 }
 
 .VPDocAsideOutline .outline-link {
@@ -122,26 +68,11 @@
   text-wrap: balance;
 }
 
-.VPDocAsideOutline .outline-marker {
-  display: none;
-}
-
 .rf-crumbs {
   margin-block-end: 0.5rem;
   color: var(--vp-c-text-3);
   font-size: 0.875rem;
   line-height: 1.4;
-}
-
-.rf-doc-version {
-  margin-block-end: clamp(1.125rem, 2vw, 1.875rem);
-  color: var(--vp-c-text-3);
-  font-size: 0.8125rem;
-}
-
-.rf-doc-version a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 
 .rf-api-page .vp-doc .rf-doc-header h1 {
@@ -205,50 +136,6 @@
   font-size: 1rem;
   line-height: 1.75;
   overflow-wrap: anywhere;
-}
-
-.vp-doc .rf-doc-header {
-  margin-block-end: clamp(2rem, 4vw, 3.5rem);
-}
-
-.vp-doc .rf-doc-header h1 {
-  margin: 0;
-  font-size: clamp(2.25rem, 4.15vw, 3.75rem);
-  font-weight: 740;
-  line-height: 1.13;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-}
-
-.vp-doc .rf-doc-header--long h1 {
-  max-width: 28ch;
-  font-size: clamp(1.9375rem, 3.35vw, 3.125rem);
-}
-
-.vp-doc .rf-doc-header h1 + p {
-  max-width: 63ch;
-  margin: 1rem 0 0;
-  color: var(--vp-c-text-2);
-  font-size: clamp(1rem, 1.35vw, 1.25rem);
-  line-height: 1.65;
-}
-
-.vp-doc .rf-doc-header .header-anchor {
-  font-size: 0.55em;
-  line-height: 1.9;
-}
-
-.vp-doc h2 {
-  margin: clamp(2.5rem, 4.2vw, 3.75rem) 0 1rem;
-  padding-top: 0;
-  border-top: 0;
-  font-size: clamp(1.625rem, 2.5vw, 2.25rem);
-  line-height: 1.24;
-  letter-spacing: -0.025em;
-}
-
-.vp-doc .rf-doc-header + h2 {
-  margin-block-start: 0;
 }
 
 .vp-doc h3 {
@@ -414,19 +301,6 @@
 
 .vp-doc .custom-block p {
   line-height: inherit;
-}
-
-.VPDocFooter .pager-link {
-  border-radius: var(--rf-radius);
-  background: var(--vp-c-bg-alt);
-}
-
-.VPDocFooter .pager-link .desc {
-  font-size: 0.8125rem;
-}
-
-.VPDocFooter .pager-link .title {
-  font-weight: 650;
 }
 
 @media (max-width: 639px) {

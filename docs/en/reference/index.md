@@ -7,7 +7,7 @@ description: Find Resource Fallback APIs by plugin configuration, browser runtim
 
 Find the interface for your task before opening full generated types. Most auto-injected integrations only need plugin configuration and DOM events.
 
-[Inspect real event fields](../guide/recovery-lab.md#events) or [choose the handler by resource type](../design/architecture.md#ownership-lab).
+<EventReader />
 
 ## Plugin configuration
 

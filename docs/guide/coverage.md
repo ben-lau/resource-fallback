@@ -7,6 +7,8 @@ description: 判断资源类型、构建环境、Service Worker 控制范围与�
 
 先确认资源由谁加载、页面是否受 Service Worker 控制，再选择接入方式。插件处理资源加载恢复，备用文件和降级界面仍需由应用部署。
 
+<WorkerLab />
+
 ## 选择恢复方式
 
 | 资源或场景                                 | 默认页面 runtime               | Hybrid SW 的条件                                                 |

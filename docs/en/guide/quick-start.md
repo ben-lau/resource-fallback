@@ -7,21 +7,9 @@ outline: [2, 3]
 
 Choose your build tool, set the asset prefix and fallback destinations, and test a CDN failure in a production build. Follow the [event replay](./recovery-lab.md#rf-trace-title) first to see what to look for.
 
-[Generate a configuration with the retry lab](../index.md#setup) to switch between Vite and Webpack, change the retry budget or enable the external runtime.
-
 ## Installation
 
-::: code-group
-
-```bash [Vite]
-pnpm add -D @resource-fallback/vite-plugin
-```
-
-```bash [Webpack]
-pnpm add -D @resource-fallback/webpack-plugin html-webpack-plugin
-```
-
-:::
+<InstallLab />
 
 ## Minimal Vite config
 

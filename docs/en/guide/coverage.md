@@ -7,6 +7,8 @@ description: Check resource ownership, build environment, Service Worker control
 
 Identify who loads each resource and whether the page is controlled by a Service Worker. The plugin recovers resource loads; the application still deploys backup files and degraded UI.
 
+<WorkerLab />
+
 ## Choose the recovery path
 
 | Resource or scenario                                 | Default page runtime                 | Hybrid SW requirements                                                        |

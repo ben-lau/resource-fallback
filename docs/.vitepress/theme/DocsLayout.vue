@@ -2,6 +2,7 @@
 import { provide, reactive, computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useData, withBase } from 'vitepress';
 import DefaultTheme from 'vitepress/theme';
+import JournalIndex from './journal/JournalIndex.vue';
 import PhoneNav from './tide/PhoneNav.vue';
 import { createSession, sessionKey } from './tide/session';
 
@@ -76,7 +77,7 @@ const section = computed(() => {
 <template>
   <DefaultTheme.Layout>
     <template #nav-bar-title-after>
-      <span class="rf-version" v-if="home">v{{ theme.docVersion }}</span>
+      <span class="rf-version">v{{ theme.docVersion }}</span>
     </template>
     <template #nav-bar-content-before>
       <nav class="rf-top" v-if="home" :aria-label="english ? 'Main navigation' : '主导航'">
@@ -100,9 +101,15 @@ const section = computed(() => {
       <a v-if="home" :href="withBase(prefix + '/guide/quick-start')" class="rf-start"
         >{{ english ? 'Quick start' : '快速接入' }}<span aria-hidden="true">↗</span></a
       >
+      <a v-else :href="withBase(prefix + '/#reel')" class="rf-start"
+        >{{ english ? 'Page turn lab' : '翻页实验' }}<span aria-hidden="true">↗</span></a
+      >
     </template>
     <template #nav-screen-content-before>
       <PhoneNav v-if="home" :items="nav" :english="english" />
+    </template>
+    <template #sidebar-nav-before>
+      <JournalIndex :path="pagePath" />
     </template>
     <template #doc-before>
       <nav class="rf-crumbs" :aria-label="english ? 'Breadcrumb' : '面包屑导航'">
@@ -116,11 +123,6 @@ const section = computed(() => {
           <li aria-current="page">{{ page.title }}</li>
         </ol>
       </nav>
-      <p class="rf-doc-version">
-        <a :href="withBase(prefix + '/guide/migration')"
-          >{{ english ? 'Docs for' : '文档版本' }} {{ theme.docVersion }}</a
-        >
-      </p>
     </template>
   </DefaultTheme.Layout>
 </template>

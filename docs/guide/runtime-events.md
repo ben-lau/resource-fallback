@@ -6,6 +6,8 @@ title: 运行时事件
 
 resource-fallback 通过 DOM CustomEvent 和可选 JS 函数钩子暴露运行时状态，便于对接监控上报与降级 UI。自动注入场景下推荐优先监听 DOM 事件，因为构建配置中的函数会在序列化时被丢弃。
 
+<EventReader />
+
 ## 事件列表
 
 | 事件名        | 触发时机                                 | detail                  |

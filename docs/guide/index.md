@@ -5,7 +5,9 @@ description: 用一次 CDN 故障验证资源回退，选择接入方式，核�
 
 # 使用指南
 
-在[首页摄影集](../index.md#reel)里关掉主 CDN，保留备用 CDN 和源站。翻页恢复后，再关掉备用 CDN。猜猜第几次请求会到达源站，然后到[翻页故障实验](./recovery-lab.md#predictions)核对。
+样式表加载失败时，照片可能已经到了，排版却没跟上。先比较同一页的两种样子，再去[翻页实验](./recovery-lab.md#predictions)里看看备用 CDN 什么时候接手。
+
+<StyleWipe />
 
 ## 接入项目 {#integrate}
 

@@ -11,6 +11,8 @@ import LoaderPuzzle from '../../.vitepress/theme/tide/LoaderPuzzle.vue'
 
 A page turn lasts a few seconds. Keeping it reliable involves three decisions. Which URL comes next? Who owns the failure? Which listener needs the result? Each milestone uses the first release tag containing the linked change.
 
+<Milestones />
+
 ## v0.0.4 · Keep the right part of the URL {#prefix}
 
 Moving `https://a.example.com/app/assets/b.js` from the prefix `https://a.example.com/app/` to `/static/` should produce `/static/assets/b.js`. Replacing only the host retains an extra `app/`. Taking only the filename loses the directory.

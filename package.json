@@ -38,7 +38,7 @@
     "docs:preview": "node scripts/docs-server.mjs",
     "docs:check": "node scripts/check-docs.mjs",
     "docs:test": "node scripts/check-docs-browser.mjs",
-    "docs:typecheck": "tsc --noEmit --strictNullChecks --module esnext --moduleResolution bundler --target es2022 --lib es2022,dom --resolveJsonModule --allowSyntheticDefaultImports --skipLibCheck --types node docs/.vitepress/config.mts docs/.vitepress/search.ts docs/.vitepress/markdown.ts docs/.vitepress/theme/url-preview.ts docs/.vitepress/theme/request-trace.data.ts docs/.vitepress/theme/tide/recovery.ts docs/.vitepress/theme/tide/paper.ts docs/.vitepress/theme/tide/copy.ts"
+    "docs:typecheck": "tsc --noEmit --strictNullChecks --module esnext --moduleResolution bundler --target es2022 --lib es2022,dom --resolveJsonModule --allowSyntheticDefaultImports --skipLibCheck --types node docs/.vitepress/config.mts docs/.vitepress/search.ts docs/.vitepress/markdown.ts docs/.vitepress/theme/url-preview.ts docs/.vitepress/theme/request-trace.data.ts docs/.vitepress/theme/tide/recovery.ts docs/.vitepress/theme/tide/paper.ts docs/.vitepress/theme/tide/copy.ts docs/.vitepress/theme/journal/useJournal.ts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.3",
@@ -64,7 +64,8 @@
     "typescript": "^5.7.2",
     "vitepress": "^1.6.4",
     "vitepress-plugin-mermaid": "^2.0.17",
-    "vitest": "~4.0.18"
+    "vitest": "~4.0.18",
+    "vue": "^3.5.33"
   },
   "size-limit": [
     {

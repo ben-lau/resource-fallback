@@ -1,4 +1,4 @@
-# resource-fallback
+# <img src="./docs/public/logo.svg" width="44" height="44" align="absmiddle" alt=""> resource-fallback
 
 [![npm](https://img.shields.io/npm/v/@resource-fallback/core)](https://www.npmjs.com/package/@resource-fallback/core)
 [![npm](https://img.shields.io/npm/v/@resource-fallback/vite-plugin?label=vite-plugin)](https://www.npmjs.com/package/@resource-fallback/vite-plugin)

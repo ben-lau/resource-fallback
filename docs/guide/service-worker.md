@@ -6,6 +6,8 @@ title: Hybrid Service Worker
 
 Hybrid Service Worker（SW）是 resource-fallback 的 **opt-in** 扩展能力。启用后，SW 在 fetch 层补齐 DOM Observer 无法感知的子资源回退；页面侧脚本与构建器恢复仍由 `RecoveryCoordinator` 协调 Observer / Vite / Webpack / SystemJS adapter 负责。
 
+<WorkerLab />
+
 ## 概述
 
 Service Worker 能显著扩展资源回退的覆盖面，尤其适合 `img`、`video`、`@font-face` 字体文件、CSS `url()` 子资源和 CSS `@import` 这类 DOM Observer 不容易感知的请求。

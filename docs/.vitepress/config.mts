@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfigWithTheme, type DefaultTheme } from 'vitepress';
 import { MermaidMarkdown } from 'vitepress-plugin-mermaid';
 import metadata from '../../package.json';
@@ -107,7 +108,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { docVersion?: string
       lang: 'zh-CN',
       themeConfig: {
         nav: zhNav(),
-        sidebar: zhSidebar(),
+        sidebar: chapters('zh'),
         outline: { label: '本页目录' },
         lastUpdated: { text: '最后更新' },
         editLink: {
@@ -130,7 +131,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { docVersion?: string
         'Runtime retries, CDN fallback, and origin recovery for Vite and Webpack builds.',
       themeConfig: {
         nav: enNav(),
-        sidebar: enSidebar(),
+        sidebar: chapters('en'),
         editLink: {
           text: 'Edit this page on GitHub',
           pattern: sourceEditLink,
@@ -140,6 +141,18 @@ export default defineConfigWithTheme<DefaultTheme.Config & { docVersion?: string
   },
 
   vite: {
+    // The default outline's trailing scroll callback can run after the article unmounts.
+    // Keep progress and active headings in one component with a shared lifetime.
+    resolve: {
+      alias: [
+        {
+          find: /^\.\/VPDocAsideOutline\.vue$/,
+          replacement: fileURLToPath(
+            new URL('./theme/journal/ReadingProgress.vue', import.meta.url),
+          ),
+        },
+      ],
+    },
     optimizeDeps: {
       include: ['mermaid'],
     },
@@ -180,80 +193,24 @@ function enNav(): DefaultTheme.NavItem[] {
   ];
 }
 
-function zhSidebar() {
-  return {
-    '/guide/': guideSidebar('zh'),
-    '/experience/': [
-      {
-        text: '开发经验',
-        items: [
-          { text: '概述', link: '/experience/' },
-          { text: '版本演进', link: '/experience/evolution' },
-          { text: '工程亮点', link: '/experience/highlights' },
-          { text: '技术难点', link: '/experience/challenges' },
-          { text: '开源方案对比', link: '/experience/comparison' },
-          { text: '问题案例', link: '/experience/case-studies' },
-          { text: '可复用原则', link: '/experience/principles' },
-        ],
-      },
-    ],
-    '/design/': [
-      {
-        text: '设计文档',
-        items: [
-          { text: '设计导览', link: '/design/' },
-          { text: '工作原理', link: '/design/architecture' },
-          { text: 'SW 资源回退对比', link: '/design/sw-comparison' },
-        ],
-      },
-    ],
-    '/api/': apiSidebar('zh'),
-    '/reference/': apiSidebar('zh'),
-  };
-}
-
-function enSidebar() {
-  return {
-    '/en/guide/': guideSidebar('en'),
-    '/en/experience/': [
-      {
-        text: 'Dev Experience',
-        items: [
-          { text: 'Overview', link: '/en/experience/' },
-          { text: 'Evolution', link: '/en/experience/evolution' },
-          { text: 'Highlights', link: '/en/experience/highlights' },
-          { text: 'Challenges', link: '/en/experience/challenges' },
-          { text: 'OSS Comparison', link: '/en/experience/comparison' },
-          { text: 'Case Studies', link: '/en/experience/case-studies' },
-          { text: 'Principles', link: '/en/experience/principles' },
-        ],
-      },
-    ],
-    '/en/design/': [
-      {
-        text: 'Design Docs',
-        items: [
-          { text: 'Design overview', link: '/en/design/' },
-          { text: 'How it works', link: '/en/design/architecture' },
-          { text: 'SW Fallback Comparison', link: '/en/design/sw-comparison' },
-        ],
-      },
-    ],
-    '/en/api/': apiSidebar('en'),
-    '/en/reference/': apiSidebar('en'),
-  };
-}
-
-function guideSidebar(locale: 'zh' | 'en') {
+function chapters(locale: 'zh' | 'en'): DefaultTheme.SidebarItem[] {
   const english = locale === 'en';
-  const root = english ? '/en/guide/' : '/guide/';
-  const group = (zh: string, en: string, items: Array<[string, string, string]>) => ({
-    text: english ? en : zh,
-    items: items.map(([path, chinese, translated]) => ({
-      text: english ? translated : chinese,
-      link: root + path,
-    })),
-  });
+  const root = english ? '/en/' : '/';
+  function group(
+    zh: string,
+    en: string,
+    items: Array<[string, string, string]>,
+    section = 'guide',
+  ) {
+    return {
+      text: english ? en : zh,
+      collapsed: true,
+      items: items.map(([path, chinese, translated]) => ({
+        text: english ? translated : chinese,
+        link: root + (section ? section + '/' : '') + path,
+      })),
+    };
+  }
   return [
     group('开始使用', 'Getting started', [
       ['', '指南导览', 'Guide overview'],
@@ -282,35 +239,50 @@ function guideSidebar(locale: 'zh' | 'en') {
       ['url-preview', 'URL 前缀预览', 'URL prefix preview'],
       ['best-practices', '最佳实践', 'Best practices'],
     ]),
-  ];
-}
-
-function apiSidebar(locale: 'zh' | 'en') {
-  const english = locale === 'en';
-  const root = english ? '/en' : '';
-  return [
-    {
-      text: english ? 'API guides' : 'API 使用指南',
-      items: [
-        { text: english ? 'Choose an API' : '按任务查找', link: root + '/reference/' },
-        { text: english ? 'Browser runtime' : '浏览器运行时', link: root + '/reference/runtime' },
-        { text: english ? 'Configuration' : '配置与选项', link: root + '/guide/configuration' },
-        { text: english ? 'Runtime events' : '运行时事件', link: root + '/guide/runtime-events' },
+    group(
+      '架构设计',
+      'Architecture',
+      [
+        ['', '设计导览', 'Design overview'],
+        ['architecture', '工作原理', 'How it works'],
+        ['sw-comparison', 'SW 资源回退对比', 'SW fallback comparison'],
       ],
-    },
-    {
-      text: english ? 'Generated reference' : '完整类型参考',
-      collapsed: false,
-      items: [
-        { text: english ? 'Modules' : '模块概览', link: root + '/api/README' },
-        { text: english ? 'Functions and helpers' : '函数与工具', link: root + '/api/' },
-        { text: english ? 'Types and interfaces' : '类型与接口', link: root + '/api/types' },
-        {
-          text: english ? 'Service Worker helpers' : 'Service Worker 工具',
-          link: root + '/api/service-worker',
-        },
+      'design',
+    ),
+    group(
+      '开发经验',
+      'Engineering',
+      [
+        ['', '概述', 'Overview'],
+        ['evolution', '版本演进', 'Evolution'],
+        ['highlights', '工程亮点', 'Highlights'],
+        ['challenges', '技术难点', 'Challenges'],
+        ['comparison', '开源方案对比', 'OSS comparison'],
+        ['case-studies', '问题案例', 'Case studies'],
+        ['principles', '可复用原则', 'Principles'],
       ],
-    },
+      'experience',
+    ),
+    group(
+      'API 使用指南',
+      'API guides',
+      [
+        ['', '按任务查找', 'Choose an API'],
+        ['runtime', '浏览器运行时', 'Browser runtime'],
+      ],
+      'reference',
+    ),
+    group(
+      '完整类型参考',
+      'Type reference',
+      [
+        ['README', '模块概览', 'Modules'],
+        ['', '函数与工具', 'Functions and helpers'],
+        ['types', '类型与接口', 'Types and interfaces'],
+        ['service-worker', 'Service Worker 工具', 'Service Worker helpers'],
+      ],
+      'api',
+    ),
   ];
 }
 

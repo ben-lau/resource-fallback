@@ -8,6 +8,8 @@ Full TypeScript types: [`packages/core/src/types.ts`](https://github.com/ben-lau
 
 Both Vite (`ViteResourceFallbackOptions`) and Webpack (`WebpackPluginOptions`) plugins use `PluginOptions`.
 
+<RetryBudget />
+
 ## PluginOptions
 
 | Field                 | Type                              | Default              | Description                                                                                          |
@@ -107,15 +109,15 @@ resourceFallback({
 });
 ```
 
-| Field                 | Type      | Default                                                                 | Description                                                                                                                                                                   |
-| --------------------- | --------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`             | `boolean` | `true` for object config                                                | Set to `false` to disable from an object config                                                                                                                               |
-| `path`                | `string`  | Derived from `scope`, e.g. `/` → `/rf-sw.js`, `/app/` → `/app/rf-sw.js` | SW file path. Default stays inside scope to avoid requiring `Service-Worker-Allowed`                                                                                          |
-| `scope`               | `string`  | `'/'`                                                                   | SW control scope                                                                                                                                                              |
-| `includeStyleImports` | `boolean` | `true`                                                                  | Let SW handle CSS `@import` when `request.destination === 'style'` and referrer matches a CSS manifest asset                                                                  |
-| `fallbackOnOpaque`    | `boolean` | `false`                                                                 | Enable a CORS probe for cross-origin `no-cors` requests; readable non-2xx responses enter fallback, while CORS-unavailable responses downgrade to `no-cors` and remain opaque |
-| `cache.enabled`       | `boolean` | `true`                                                                  | Write to Cache API after a fallback network response succeeds                                                                                                                 |
-| `cache.cacheOpaque`   | `boolean` | `false`                                                                 | Whether to cache opaque responses. Disabled by default                                                                                                                        |
+| Field                 | Type      | Default      | Description                                                                                                                                                                   |
+| --------------------- | --------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`             | `boolean` | `true`       | Object configurations enable the worker by default. Set to `false` to disable it.                                                                                             |
+| `path`                | `string`  | From `scope` | The SW script defaults to the scope directory (`/` → `/rf-sw.js`, `/app/` → `/app/rf-sw.js`). This avoids requiring the `Service-Worker-Allowed` header.                      |
+| `scope`               | `string`  | `'/'`        | SW control scope                                                                                                                                                              |
+| `includeStyleImports` | `boolean` | `true`       | Let SW handle CSS `@import` when `request.destination === 'style'` and referrer matches a CSS manifest asset                                                                  |
+| `fallbackOnOpaque`    | `boolean` | `false`      | Enable a CORS probe for cross-origin `no-cors` requests; readable non-2xx responses enter fallback, while CORS-unavailable responses downgrade to `no-cors` and remain opaque |
+| `cache.enabled`       | `boolean` | `true`       | Write to Cache API after a fallback network response succeeds                                                                                                                 |
+| `cache.cacheOpaque`   | `boolean` | `false`      | Whether to cache opaque responses. Disabled by default                                                                                                                        |
 
 ::: info Cache policy
 Hybrid SW caches complete, readable 2xx responses returned by alternate URLs. Set `cacheOpaque: true` to permit caching opaque responses. Once network recovery is exhausted, the SW looks up the tab's version of the cache. A hit emits `rf:success` with `source: 'cache'`. Caches stay available while older tabs are still using them.

@@ -75,6 +75,8 @@ export function configureMarkdown(md: MarkdownRenderer) {
       if (token.type === 'th_open') headers.push(state.tokens[index + 1].content);
       if (token.type === 'tbody_open') {
         table?.attrJoin('class', 'rf-option-table');
+        if (state.env.relativePath.endsWith('configuration.md') && headers.length === 4)
+          table?.attrJoin('class', 'rf-config-table');
         table?.attrSet('role', 'table');
         token.attrSet('role', 'rowgroup');
       }
@@ -133,7 +135,19 @@ export function configureMarkdown(md: MarkdownRenderer) {
     const open = new state.Token('html_block', '', 0);
     open.content = `<header class="rf-doc-header${longTitle ? ' rf-doc-header--long' : ''}">\n`;
     const close = new state.Token('html_block', '', 0);
-    close.content = '</header>\n';
+    close.content = '<ChapterPlate />\n</header>\n';
+    // Read the final anchor IDs from the same tokens as the TypeDoc headings.
+    if (apiPage.test(state.env.relativePath ?? '')) {
+      const entries = tokens.flatMap((token, index) => {
+        if (token.type !== 'heading_open' || token.tag !== 'h3') return [];
+        const id = token.attrGet('id');
+        const label = tokens[index + 1].content.replaceAll('\\_', '_');
+        return id ? [[label, id]] : [];
+      });
+      if (entries.length) {
+        close.content += `<SymbolFinder :entries="${md.utils.escapeHtml(JSON.stringify(entries))}" />\n`;
+      }
+    }
     tokens.splice(end, 0, close);
     tokens.splice(start, title - start, open);
   });

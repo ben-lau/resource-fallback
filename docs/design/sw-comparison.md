@@ -8,6 +8,8 @@ title: Service Worker 资源回退对比设计
 
 Service Worker 能显著扩展资源回退的覆盖面，尤其适合 `img`、`video`、`@font-face` 字体文件、CSS `url()` 子资源和 CSS `@import` 这类 DOM Observer 不容易感知的请求。但 SW 不是当前 DOM Observer、Webpack adapter、Vite adapter 的严格超集。它解决的是 fetch 层请求兜底，不能完整替代页面侧对脚本执行语义、构建器运行时 Promise、SRI 标签属性和首次加载时机的处理。
 
+<WorkerLab />
+
 推荐路线不是直接做 SW-first，而是采用分层方案：保留现有脚本和构建器 adapter 的 ownership，引入 Hybrid SW 补齐非脚本资源和 CSS 子资源；后续若需要同步 classic script 的强顺序保证，用 opt-in ScriptSequencer 在构建期和运行时串行编排，而不是把这个问题强行压给 SW。
 
 ## 当前实现状态

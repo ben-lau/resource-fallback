@@ -28,7 +28,9 @@ try {
   browser = await chromium.launch({ executablePath });
   // Let each turn finish on its own. Seeking to End would mask lost playback time.
   const playback = await browser.newPage({ viewport: { width: 1214, height: 1040 } });
-  playback.on('pageerror', (error) => report.failures.push(error.message));
+  playback.on('pageerror', (error) =>
+    report.failures.push(playback.url() + '\n' + (error.stack || error.message)),
+  );
   await playback.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...options) {
@@ -108,7 +110,9 @@ try {
     origin: new URL(server.url).origin,
   });
   const page = await context.newPage();
-  page.on('pageerror', (error) => report.failures.push(error.message));
+  page.on('pageerror', (error) =>
+    report.failures.push(page.url() + '\n' + (error.stack || error.message)),
+  );
 
   for (const locale of ['', 'en/']) {
     for (const section of ['guide', 'design', 'experience', 'reference', 'api']) {
@@ -139,6 +143,115 @@ try {
   expect((await page.request.get(server.url + 'guide/missing-page')).status()).toBe(404);
   report.interactions.push('Section URLs, reloads, locale switches and article breadcrumbs');
 
+  await page.goto(server.url + 'guide/');
+  const mark = page.locator('.VPNavBarTitle img.logo');
+  await expect.poll(() => mark.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  expect(await mark.evaluate((image) => image.src)).toBe(
+    await page
+      .locator('link[rel="icon"]')
+      .first()
+      .evaluate((link) => link.href),
+  );
+  const wipe = page.locator('.rf-wipe input');
+  await wipe.press('Home');
+  await expect(wipe).toHaveValue('0');
+  await page.getByRole('button', { name: '样式恢复', exact: true }).click();
+  await expect(wipe).toHaveValue('100');
+  const menu = page.locator('.rf-volume');
+  await menu.getByRole('button', { name: '互动实验' }).click();
+  await expect(page.locator('.VPSidebar .group').first()).toBeHidden();
+  await expect(menu.locator('.labs a')).toHaveCount(9);
+  await menu.getByRole('link', { name: /生成安装命令/ }).click();
+  const install = page.locator('.install-lab');
+  await install.getByRole('button', { name: 'Webpack' }).click();
+  await install.getByRole('button', { name: 'npm', exact: true }).click();
+  await install.getByRole('button', { name: '复制安装命令' }).click();
+  await expect(install).toContainText('已复制');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'npm install -D @resource-fallback/webpack-plugin html-webpack-plugin',
+  );
+  await page.locator('.rf-language').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
+  await expect(install.locator('code')).toContainText(
+    'npm install -D @resource-fallback/webpack-plugin',
+  );
+  await install.locator('a').first().click();
+  await expect(page).toHaveURL(/#minimal-webpack-config$/);
+  await install.locator('a').last().click();
+  await expect(page.locator('#setup .snippet pre')).toContainText('ResourceFallbackWebpackPlugin');
+  await expect(page.locator('#setup .snippet code').first()).toHaveText(
+    'npm install -D @resource-fallback/webpack-plugin html-webpack-plugin',
+  );
+  report.interactions.push(
+    'Chapter and lab navigation, keyboard comparison, installation and home config',
+  );
+
+  await page.goto(server.url + 'guide/configuration');
+  const budget = page.locator('.budget');
+  await expect(budget.locator('.result b')).toHaveText(['4', '900']);
+  await budget.getByRole('button', { name: '全失败' }).click();
+  await budget.locator('input[aria-label="retry.max"]').press('End');
+  await budget.locator('input[aria-label="baseDelay"]').press('End');
+  await expect(budget.locator('.result b')).toHaveText(['18', '36000']);
+  await budget.locator('input[aria-label="retry.max"]').press('Home');
+  await expect(budget.locator('.result b')).toHaveText(['3', '0']);
+  const progress = page.locator('.rf-reading input');
+  await progress.press('End');
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY + innerHeight))
+    .toBeGreaterThanOrEqual((await page.evaluate(() => document.documentElement.scrollHeight)) - 2);
+  await progress.press('Home');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.locator('.rf-reading a[href="#fallbackrule"]').click();
+  await expect(page.locator('.rf-reading a[aria-current="location"]')).toHaveText('FallbackRule');
+  await page.evaluate(() => {
+    // Leave during a pending scroll update, before the next animation frame.
+    window.dispatchEvent(new Event('scroll'));
+    window.dispatchEvent(new Event('scroll'));
+    document.querySelector('.VPNavBarTitle a.title').click();
+  });
+  await expect(page.locator('#folio')).toBeVisible();
+  await page.goto(server.url + 'guide/coverage');
+  const worker = page.locator('.worker');
+  for (const toggle of await worker.getByRole('switch').all()) {
+    await toggle.click();
+    await expect(worker.locator('.verdict')).toHaveText('未接管');
+    await toggle.click();
+    await expect(worker.locator('.verdict')).toHaveText('Service Worker');
+  }
+  await worker.getByRole('button', { name: 'chunk.js' }).click();
+  await expect(worker.locator('.verdict')).toHaveText('Webpack');
+  await expect(worker.getByRole('switch').first()).toBeDisabled();
+  report.interactions.push(
+    'Backoff cap and zero retries, reading progress and SW ownership conditions',
+  );
+
+  await page.goto(server.url + 'en/reference/');
+  const reader = page.locator('.event-reader');
+  await reader.getByRole('button', { name: 'Origin' }).click();
+  await expect(reader.locator('pre')).toContainText('"attempts": 5');
+  await reader.getByRole('button', { name: 'All fail' }).click();
+  await expect(reader.locator('.payload')).toContainText('rf:error');
+  await reader.locator('.sequence button').first().click();
+  await expect(reader.locator('pre')).toContainText('"attempt": 1');
+  await reader.locator('.note a').click();
+  await expect(page).toHaveURL(/runtime-events#rf-retry$/);
+  await page.goto(server.url + 'api/types');
+  const filter = page.getByRole('searchbox', { name: '筛选本页 API' });
+  await filter.fill('no-match');
+  await expect(page.locator('.symbols .results')).toContainText('没有匹配');
+  await filter.fill('retryoptions');
+  await filter.press('Enter');
+  await expect(page).toHaveURL(/types#retryoptions$/);
+  await page.goto(server.url + 'experience/evolution');
+  await page.locator('.releases button').nth(3).click();
+  await page.locator('.history .details a').click();
+  await expect(page).toHaveURL(/evolution#css$/);
+  await expect(page.locator('.loader-puzzle')).toBeInViewport();
+  report.interactions.push(
+    'Event payloads and anchors, generated API lookup, interactive release milestones',
+  );
+
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     for (const route of [
@@ -146,6 +259,12 @@ try {
       'en/',
       'guide/',
       'en/guide/',
+      'guide/quick-start',
+      'en/guide/quick-start',
+      'guide/coverage',
+      'en/guide/service-worker',
+      'en/guide/runtime-events',
+      'en/reference/',
       'design/',
       'en/design/',
       'guide/recovery-lab',
@@ -155,6 +274,7 @@ try {
       'design/architecture',
       'en/design/architecture',
       'guide/configuration',
+      'en/guide/configuration',
       'guide/url-preview',
       'reference/',
       'api/types',
@@ -193,6 +313,47 @@ try {
           'href',
           'https://github.com/ben-lau/resource-fallback/edit/main/packages/core/src/types.ts',
         );
+      }
+      if (route.endsWith('guide/recovery-lab')) {
+        const { markers, rails } = await page.locator('.trace-path').evaluate((path) => {
+          const centers = (selector) =>
+            Array.from(path.querySelectorAll(selector), (element) => {
+              const { x, y, width, height } = element.getBoundingClientRect();
+              return [x + width / 2, y + height / 2];
+            });
+          return { markers: centers('.trace-marker'), rails: centers('.trace-rail') };
+        });
+        expect(markers).toHaveLength(3);
+        expect(rails).toHaveLength(2);
+        const crossAxis = width < 640 ? 0 : 1;
+        for (const marker of markers) {
+          expect(Math.abs(marker[crossAxis] - markers[0][crossAxis])).toBeLessThan(1);
+        }
+        for (const [i, rail] of rails.entries()) {
+          for (const axis of [0, 1]) {
+            const mid = (markers[i][axis] + markers[i + 1][axis]) / 2;
+            expect(Math.abs(rail[axis] - mid)).toBeLessThan(1);
+          }
+        }
+      }
+      if (route.endsWith('guide/configuration')) {
+        const tables = page.locator('table.rf-config-table');
+        await expect(tables).toHaveCount(5);
+        const wrapped = await tables
+          .locator('td:nth-child(-n+3) .rf-cell-value, th:nth-child(-n+3)')
+          .evaluateAll((cells) =>
+            cells
+              .filter((cell) => {
+                const range = document.createRange();
+                range.selectNodeContents(cell);
+                return (
+                  range.getBoundingClientRect().height >
+                  parseFloat(getComputedStyle(cell).lineHeight) + 1
+                );
+              })
+              .map((cell) => cell.textContent),
+          );
+        expect(wrapped, 'field, type and default must stay on a single line').toEqual([]);
       }
       if (route === 'guide/configuration' && width === 390) {
         const cells = await page
@@ -284,6 +445,8 @@ try {
   await expect(page.locator('.rf-url-chain li').last()).toContainText(
     'https://app.example.com/app/assets/main.js?v=2',
   );
+  await page.locator('.rf-url-chain button').last().click();
+  await expect(page.locator('.rf-tool-facts code')).toHaveText(['/app/', 'assets/main.js?v=2']);
   await page.getByLabel('回退前缀，每行一个').fill('https://backup.example.com/static/\n/another/');
   await page.getByRole('button', { name: '预览请求地址' }).click();
   await expect(page.locator('.rf-url-chain li').nth(1)).toContainText(
@@ -396,6 +559,14 @@ try {
   await page.locator('.rf-top a').nth(2).click();
   await page.getByRole('button', { name: 'cover.webp' }).click();
   await expect(page.locator('.ownership-lab .path')).toContainText('Service Worker');
+  await page.locator('.ownership-lab .run').click();
+  await expect(page.locator('.ownership-lab .path button').last()).toHaveAttribute(
+    'aria-pressed',
+    'true',
+    { timeout: 9000 },
+  );
+  await page.locator('.ownership-lab .path button').nth(2).click();
+  await expect(page.locator('.ownership-lab .explanation')).toContainText('manifest');
   const diagrams = page.locator('.rf-diagram .viewport svg');
   await expect(diagrams).toHaveCount(2, { timeout: 15000 });
   const diagram = page.locator('.rf-diagram').first();
@@ -474,6 +645,16 @@ try {
   expect(headingTop).toBeGreaterThanOrEqual(120);
   await page.screenshot({ path: join(output, 'case-anchor-mobile.png') });
   report.interactions.push('Case anchors remain visible below fixed mobile navigation');
+
+  await page.locator('.VPLocalNav .menu').click();
+  await menu.getByRole('button', { name: '互动实验' }).click();
+  await menu.getByRole('link', { name: /请求路径/ }).click();
+  await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+  await expect(page.locator('.ownership-lab')).toBeInViewport();
+  await page.locator('.VPLocalNav .menu').click();
+  await menu.getByRole('link', { name: /请求路径/ }).click();
+  await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+  report.interactions.push('Mobile experiment index closes for page and same-page jumps');
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(server.url + 'guide/url-preview');

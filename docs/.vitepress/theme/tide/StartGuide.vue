@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { inject, computed, ref, toRefs, onBeforeUnmount, watch } from 'vue';
 import { withBase } from 'vitepress';
-import { sessionKey, type TideSession } from './session';
+import { installCommand, sessionKey, type TideSession } from './session';
 import Mark from './Mark.vue';
 const props = defineProps<{ en: boolean }>();
 const t = (zh: string, en: string) => (props.en ? en : zh);
 const link = (path: string) => withBase((props.en ? '/en' : '') + path);
-const { vite, worker, external, settings } = toRefs(inject<TideSession>(sessionKey)!);
+const session = inject<TideSession>(sessionKey)!;
+const { vite, worker, external, settings } = toRefs(session);
 const copied = ref('');
 const name = computed(() => (vite.value ? 'vite' : 'webpack'));
 const pkg = computed(() => '@resource-fallback/' + name.value + '-plugin');
-const install = computed(
-  () => 'pnpm add -D ' + pkg.value + (vite.value ? '' : ' html-webpack-plugin'),
-);
+const install = computed(() => installCommand(session));
 const code = computed(() => {
   const { max, baseDelay, maxDelay, jitter } = settings.value;
   const options = `{

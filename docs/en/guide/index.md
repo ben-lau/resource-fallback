@@ -5,7 +5,9 @@ description: Reproduce a CDN outage, integrate resource fallback, and verify the
 
 # User guide
 
-In the [album on the homepage](../index.md#reel), turn off the primary CDN and leave the backup and origin available. Once the page turns, disable the backup too. Predict which request will reach the origin first, then check your answer in the [page turn lab](./recovery-lab.md#predictions).
+When a stylesheet fails, a photo can still arrive without its layout. Compare the two versions below, then try blocking the primary CDN in the [page turn lab](./recovery-lab.md#predictions).
+
+<StyleWipe />
 
 ## Integrate with your project {#integrate}
 

@@ -172,9 +172,9 @@ onUnmounted(() => clearTimeout(timer));
 </script>
 
 <template>
-  <figure class="rf-trace" data-ui aria-labelledby="rf-trace-title">
+  <figure class="rf-trace rf-experiment" data-ui aria-labelledby="rf-trace-title">
     <figcaption class="trace-heading">
-      <h2 id="rf-trace-title">{{ copy.title }}</h2>
+      <strong id="rf-trace-title">{{ copy.title }}</strong>
       <p class="trace-request">
         <code>GET {{ example.path }}</code>
         <span>{{ copy.simulation }}</span>
@@ -195,7 +195,7 @@ onUnmounted(() => clearTimeout(timer));
       </button>
     </figcaption>
 
-    <fieldset v-if="interactive" class="trace-options">
+    <fieldset v-if="interactive" class="trace-options rf-choice">
       <legend class="visually-hidden">{{ copy.selector }}</legend>
       <label v-for="option in scenarios" :key="option" class="trace-option">
         <input v-model="scenario" type="radio" name="rf-trace-scenario" :value="option" />
@@ -203,93 +203,97 @@ onUnmounted(() => clearTimeout(timer));
       </label>
     </fieldset>
 
-    <div class="trace-track">
-      <ol class="trace-path">
-        <li
-          v-for="(host, index) in example.hosts"
-          :key="host"
-          class="trace-node"
-          :data-state="stateAt(index)"
-          :aria-current="playing && index === current.node ? 'step' : undefined"
-        >
-          <span class="trace-marker" aria-hidden="true">
-            <svg viewBox="0 0 16 16" fill="none">
-              <path class="trace-cross" d="m5 5 6 6m0-6-6 6" />
-              <path class="trace-check" d="m4 8 2.5 2.5L12 5" />
-            </svg>
-          </span>
-          <span class="trace-destination">
-            <strong>{{ copy.nodes[index] }}</strong>
-            <code>{{ host }}</code>
-          </span>
-          <span class="trace-state">{{ copy.states[stateAt(index)] }}</span>
-        </li>
-      </ol>
-      <span
-        v-if="playing"
-        class="trace-signal"
-        :style="{ '--trace-node': current.node }"
-        aria-hidden="true"
-        ><span :key="frameIndex"></span
-      ></span>
-    </div>
-
-    <div class="trace-output">
+    <div class="trace-map">
+      <div class="trace-track">
+        <ol class="trace-path">
+          <li
+            v-for="(host, index) in example.hosts"
+            :key="host"
+            class="trace-node"
+            :data-state="stateAt(index)"
+            :aria-current="playing && index === current.node ? 'step' : undefined"
+          >
+            <span
+              v-if="index < example.hosts.length - 1"
+              class="trace-rail"
+              aria-hidden="true"
+            ></span>
+            <span class="trace-marker" aria-hidden="true">
+              <span v-if="stateAt(index) === 'skipped'">0{{ index + 1 }}</span>
+              <svg v-else viewBox="0 0 16 16" fill="none">
+                <path class="trace-cross" d="m4 4 8 8m0-8-8 8" />
+                <path class="trace-check" d="m3 8 3.4 3.4L13 4.8" />
+              </svg>
+            </span>
+            <span class="trace-destination">
+              <strong>{{ copy.nodes[index] }}</strong>
+              <code>{{ host }}</code>
+            </span>
+            <span class="trace-state">{{ copy.states[stateAt(index)] }}</span>
+          </li>
+        </ol>
+        <span
+          v-if="playing"
+          class="trace-signal"
+          :style="{ '--trace-node': current.node }"
+          aria-hidden="true"
+          ><span :key="frameIndex"></span
+        ></span>
+      </div>
       <p class="trace-result" :data-event="current.kind">
         <code v-if="current.kind !== 'request'">rf:{{ current.kind }}</code>
         <span>{{ describe(current) }}</span>
       </p>
       <span role="status" class="visually-hidden">{{ playing ? '' : describe(current) }}</span>
-
-      <div class="trace-footer">
-        <details ref="log" class="trace-log">
-          <summary>
-            <svg
-              class="rf-icon trace-chevron"
-              viewBox="0 0 16 16"
-              width="16"
-              height="16"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="m6 4 4 4-4 4"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            <span
-              >{{ copy.log }} <span class="trace-count">({{ events.length }})</span></span
-            >
-          </summary>
-          <div class="trace-log-actions">
-            <p>{{ copy.timing }}</p>
-            <button type="button" @click="copyEvents">
-              {{ copyState === 'copied' ? copy.copied : copy.copyEvents }}
-            </button>
-            <span v-if="copyState === 'failed'" role="status">{{ copy.copyFailed }}</span>
-          </div>
-          <div class="trace-log-entries" tabindex="0" role="region" :aria-label="copy.log">
-            <ol v-if="events.length">
-              <li v-for="(event, index) in events" :key="index" :data-event="event.kind">
-                <code>rf:{{ event.kind }}</code>
-                <span>{{ describe(event) }}</span>
-                <details v-if="'detail' in event" class="trace-payload">
-                  <summary>{{ copy.payload }}</summary>
-                  <pre><code>{{ JSON.stringify(event.detail, null, 2) }}</code></pre>
-                </details>
-              </li>
-            </ol>
-            <p v-else>{{ copy.waiting }}</p>
-          </div>
-        </details>
-        <a :href="guideLink">
-          <span>{{ copy.guide }}</span>
-          <ArrowIcon />
-        </a>
-      </div>
+    </div>
+    <div class="trace-footer">
+      <details ref="log" class="trace-log">
+        <summary>
+          <svg
+            class="rf-icon trace-chevron"
+            viewBox="0 0 16 16"
+            width="16"
+            height="16"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="m6 4 4 4-4 4"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span
+            >{{ copy.log }} <span class="trace-count">({{ events.length }})</span></span
+          >
+        </summary>
+        <div class="trace-log-actions">
+          <p>{{ copy.timing }}</p>
+          <button type="button" @click="copyEvents">
+            {{ copyState === 'copied' ? copy.copied : copy.copyEvents }}
+          </button>
+          <span v-if="copyState === 'failed'" role="status">{{ copy.copyFailed }}</span>
+        </div>
+        <div class="trace-log-entries" tabindex="0" role="region" :aria-label="copy.log">
+          <ol v-if="events.length">
+            <li v-for="(event, index) in events" :key="index" :data-event="event.kind">
+              <code>rf:{{ event.kind }}</code>
+              <span>{{ describe(event) }}</span>
+              <details v-if="'detail' in event" class="trace-payload">
+                <summary>{{ copy.payload }}</summary>
+                <pre><code>{{ JSON.stringify(event.detail, null, 2) }}</code></pre>
+              </details>
+            </li>
+          </ol>
+          <p v-else>{{ copy.waiting }}</p>
+        </div>
+      </details>
+      <a :href="guideLink">
+        <span>{{ copy.guide }}</span>
+        <ArrowIcon />
+      </a>
     </div>
   </figure>
 </template>

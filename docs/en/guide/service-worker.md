@@ -6,6 +6,8 @@ title: Hybrid Service Worker
 
 Hybrid Service Worker is an **opt-in** extension that covers subresources DOM Observer cannot see: `img`, `@font-face`, CSS `url()`, media resources, and controlled CSS `@import`. Page-side script and builder recovery still runs through `RecoveryCoordinator` plus the existing Observer/Vite/Webpack/SystemJS adapters.
 
+<WorkerLab />
+
 ## Overview
 
 ::: info Current implementation status

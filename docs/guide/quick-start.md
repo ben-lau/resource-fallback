@@ -7,21 +7,9 @@ outline: [2, 3]
 
 选择你的构建工具，配置资源 URL 的匹配前缀与候选地址，然后用生产构建验证一次 CDN 故障。先看[事件回放](./recovery-lab.md#rf-trace-title)，再用自己的构建复现。
 
-[在重试实验里生成配置](../index.md#setup)，可以切换 Vite 与 Webpack、调整重试预算、启用外链运行时。
-
 ## 安装
 
-::: code-group
-
-```bash [Vite]
-pnpm add -D @resource-fallback/vite-plugin
-```
-
-```bash [Webpack]
-pnpm add -D @resource-fallback/webpack-plugin html-webpack-plugin
-```
-
-:::
+<InstallLab />
 
 ## Vite 最小配置
 

@@ -6,6 +6,8 @@ title: Introduction
 
 Resource Fallback recovers JavaScript and CSS assets built with Vite or Webpack. After a load fails, it retries the original URL, follows the configured CDN order, and can fall back to the page origin.
 
+<StyleWipe />
+
 ## What is resource-fallback
 
 Register the plugin in your build configuration to inject the runtime. Keep your existing React.lazy calls, Vue async components, and lazy-loaded routes. For images, fonts, and other subresources, enable [Hybrid Service Worker](./service-worker.md).

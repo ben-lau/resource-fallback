@@ -1,4 +1,5 @@
 .rf-tool {
+  --rf-radius: 9px;
   margin-block: 1.5rem;
   padding: clamp(1rem, 2.4vw, 1.75rem);
   border-radius: var(--rf-radius);
@@ -73,7 +74,7 @@
 .rf-tool button {
   min-height: 44px;
   padding: 0.625rem 1rem;
-  border-radius: var(--rf-radius);
+  border-radius: 24px;
   background: var(--vp-c-bg-soft);
   color: var(--rf-accent);
   font: inherit;
@@ -106,10 +107,24 @@
   overflow-wrap: anywhere;
 }
 .rf-tool-facts {
-  margin: 0;
+  margin: 12px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 3px;
+  border-radius: 10px;
+  overflow: hidden;
 }
 .rf-tool-facts div {
-  margin-block: 0.75rem;
+  padding: 12px 16px;
+  background: var(--vp-c-brand-soft);
+}
+.rf-tool-facts div:last-child {
+  background: color-mix(in srgb, var(--rf-positive) 11%, var(--vp-c-bg));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rf-tool-facts div:first-child {
+    animation: rf-enter 0.35s var(--rf-ease) both;
+  }
 }
 .rf-tool-facts dt {
   color: var(--vp-c-text-2);
@@ -117,6 +132,15 @@
 }
 .rf-tool-facts dd {
   margin: 0;
+}
+.VPDoc .vp-doc .rf-tool-facts code {
+  background: none;
+  padding: 0;
+  font-weight: 600;
+  color: var(--rf-accent);
+}
+.VPDoc .vp-doc .rf-tool-facts div:last-child code {
+  color: var(--rf-positive);
 }
 .rf-tool code {
   overflow-wrap: anywhere;
@@ -129,19 +153,37 @@
   padding: 0;
   list-style: none;
 }
-.rf-url-chain li {
-  display: grid;
-  gap: 0.375rem;
-  padding: 0.75rem;
-  background: var(--vp-c-bg);
+.rf-tool .rf-url-chain li {
+  min-width: 0;
+  margin: 0;
 }
-.rf-url-chain li > span {
+.rf-tool .rf-url-chain button {
+  display: grid;
+  width: 100%;
+  gap: 0.375rem;
+  padding: 0.75rem 1rem;
+  background: var(--vp-c-bg);
+  border: 1px solid transparent;
+  border-radius: 9px;
+  text-align: left;
+  font-weight: 500;
+}
+.rf-tool .rf-url-chain button:is(:hover, [aria-pressed='true']) {
+  border-color: var(--rf-accent);
+}
+.VPDoc .vp-doc .rf-url-chain code {
+  padding: 0;
+  color: var(--vp-c-text-1);
+  background: none;
+}
+.rf-url-chain button > span {
   color: var(--vp-c-text-2);
   font-size: 0.875rem;
 }
 
 @media (max-width: 639px) {
-  .rf-tool-fields {
+  .rf-tool-fields,
+  .rf-tool-facts {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -11,6 +11,8 @@ import LoaderPuzzle from '../.vitepress/theme/tide/LoaderPuzzle.vue'
 
 首页翻页只用了几秒。让这次翻页可靠，库要回答三个问题。下一个地址怎么找，谁接手失败，最后该通知谁？下面的版本按首次包含对应提交的发布标签标注。点击提交号可以读到具体改动。
 
+<Milestones />
+
 ## v0.0.4 · 先把地址拼对 {#prefix}
 
 把 `https://a.example.com/app/assets/b.js` 回退到 `/static/`，预期是 `/static/assets/b.js`。如果只换域名，路径里会多出 `app/`。如果只取文件名，目录信息又会丢失。

@@ -8,6 +8,8 @@ title: 配置参考
 
 Vite 与 Webpack 插件的配置类型 `ViteResourceFallbackOptions` / `WebpackPluginOptions` 均等同于 `PluginOptions`。
 
+<RetryBudget />
+
 ## PluginOptions
 
 | 字段                  | 类型                              | 默认值               | 说明                                                                       |
@@ -107,15 +109,15 @@ resourceFallback({
 });
 ```
 
-| 字段                  | 类型      | 默认值                                                        | 说明                                                                                                               |
-| --------------------- | --------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `enabled`             | `boolean` | `true`（对象配置时）                                          | 设为 `false` 可在对象配置中关闭                                                                                    |
-| `path`                | `string`  | 跟随 `scope`，如 `/` → `/rf-sw.js`、`/app/` → `/app/rf-sw.js` | SW 文件路径。默认与 scope 同层，避免依赖 `Service-Worker-Allowed` 响应头                                           |
-| `scope`               | `string`  | `'/'`                                                         | SW 控制范围                                                                                                        |
-| `includeStyleImports` | `boolean` | `true`                                                        | 允许 SW 在 `request.destination === 'style'` 且 referrer 命中 CSS manifest 时接管 CSS `@import`                    |
-| `fallbackOnOpaque`    | `boolean` | `false`                                                       | 为 `no-cors` 跨源请求启用 CORS 探测；可读到非 2xx 状态时继续 fallback，CORS 不可用则降级为 `no-cors` 并接受 opaque |
-| `cache.enabled`       | `boolean` | `true`                                                        | fallback 网络链路成功后写入 Cache API                                                                              |
-| `cache.cacheOpaque`   | `boolean` | `false`                                                       | 是否缓存 opaque response。默认不缓存                                                                               |
+| 字段                  | 类型      | 默认值       | 说明                                                                                                                      |
+| --------------------- | --------- | ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`             | `boolean` | `true`       | 使用对象配置时默认开启，设为 `false` 可关闭                                                                               |
+| `path`                | `string`  | 跟随 `scope` | SW 文件默认与 `scope` 同层，如 `/` → `/rf-sw.js`、`/app/` → `/app/rf-sw.js`。这样无需配置 `Service-Worker-Allowed` 响应头 |
+| `scope`               | `string`  | `'/'`        | SW 控制范围                                                                                                               |
+| `includeStyleImports` | `boolean` | `true`       | 允许 SW 在 `request.destination === 'style'` 且 referrer 命中 CSS manifest 时接管 CSS `@import`                           |
+| `fallbackOnOpaque`    | `boolean` | `false`      | 为 `no-cors` 跨源请求启用 CORS 探测；可读到非 2xx 状态时继续 fallback，CORS 不可用则降级为 `no-cors` 并接受 opaque        |
+| `cache.enabled`       | `boolean` | `true`       | fallback 网络链路成功后写入 Cache API                                                                                     |
+| `cache.cacheOpaque`   | `boolean` | `false`      | 是否缓存 opaque response。默认不缓存                                                                                      |
 
 ::: info 缓存策略
 Hybrid SW 默认缓存备用地址返回的完整、可读 2xx 响应。`cacheOpaque: true` 也允许缓存 opaque 响应。网络候选全部失败后，SW 按当前标签页的版本查找缓存，命中时派发带 `source: 'cache'` 的 `rf:success`。旧标签页仍在使用的缓存会保留。

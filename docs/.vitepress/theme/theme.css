@@ -4,7 +4,6 @@
   --rf-figure: #ffffff;
   --rf-code-bg: #eef0f6;
   --rf-trace-rail: #b5c0c9;
-  --rf-trace-idle: #657788;
   --rf-failure: #9c3f38;
   --rf-measure: 1590px;
   --rf-gutter: clamp(36px, 6.3vw, 150px);
@@ -48,7 +47,6 @@
   --rf-figure: #191e27;
   --rf-code-bg: #171d28;
   --rf-trace-rail: #546675;
-  --rf-trace-idle: #a5b5c2;
   --rf-failure: #f3a99e;
 
   --vp-c-bg: #111419;
@@ -136,7 +134,7 @@
   width: 37px;
 }
 .dark .VPNavBar .logo {
-  filter: brightness(1.55);
+  filter: brightness(1.44) saturate(0.82);
 }
 .rf-version {
   margin-left: 10px;
@@ -256,38 +254,6 @@
   .VPNavScreen .appearance {
     display: none;
   }
-}
-.VPDoc .vp-doc h1 {
-  font-weight: 745;
-  letter-spacing: -0.045em;
-  line-height: 1.22;
-  font-size: clamp(30px, 3.15vw, 51px);
-}
-.VPDoc .vp-doc h2 {
-  letter-spacing: -0.025em;
-}
-.VPDoc .vp-doc h2:before {
-  display: inline-block;
-  content: '';
-  height: 0.78em;
-  width: 0.15em;
-  transform: skew(-18deg);
-  margin-inline: 0.11em 0.48em;
-  background: var(--rf-accent);
-}
-.VPDoc .vp-doc :is(h1, h2, h3) {
-  color: var(--vp-c-text-1);
-}
-.VPDoc .rf-crumbs {
-  letter-spacing: 0.015em;
-}
-.VPSidebar .VPSidebarItem.is-active > .item {
-  background: var(--vp-c-brand-soft);
-  border-radius: 5px;
-  padding-inline: 8px;
-}
-.VPSidebar .VPSidebarItem.is-active > .item .text {
-  color: var(--vp-c-brand-1);
 }
 @media (max-width: 1279px) {
   :root {

@@ -8,6 +8,8 @@ title: SW Fallback Comparison
 
 Service Worker significantly extends resource fallback coverage — especially for `img`, `video`, `@font-face` fonts, CSS `url()` subresources, and CSS `@import` requests that DOM Observer cannot easily perceive. But SW is **not** a strict superset of the current DOM Observer, Webpack adapter, and Vite adapter. It solves fetch-layer request fallback; it cannot fully replace page-side handling of script execution semantics, builder runtime Promises, SRI tag attributes, and first-load timing.
 
+<WorkerLab />
+
 The recommended path is not SW-first, but **layered**: keep existing script and builder adapter ownership; introduce Hybrid SW for non-script resources and CSS subresources. If strict synchronous classic script ordering is needed later, use an opt-in ScriptSequencer at build and runtime — don't force that problem onto SW.
 
 ## Current implementation status
