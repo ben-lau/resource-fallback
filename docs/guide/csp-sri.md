@@ -8,15 +8,15 @@ resource-fallback 在设计时考虑了 Content Security Policy（CSP）和 Subr
 
 ## CSP 支持
 
-运行时默认以**内联 `<script>`** 注入 `<head>`，需要配合 CSP 使用。默认模式会在同一段内联脚本中运行 runtime IIFE 并调用 `install(...)`；开启 `externalRuntime` 后，只有 runtime IIFE 改为外链，自动 `install(...)` 调用仍是内联脚本。
+默认模式在 `<head>` 中注入一段运行 runtime 并调用 `install(...)` 的内联脚本。启用 `externalRuntime` 时，外链 runtime 读取 HTML 的 JSON 配置并安装。
 
 ::: tip 不需要 `unsafe-eval`
-运行时 IIFE 目标为 es2020，动态加载使用浏览器原生 `import()`，**不**通过 `Function('u','return import(u)')` 等方式求值。因此 CSP **不必**放行 `script-src 'unsafe-eval'`。任何自动注入的内联脚本仍需 `nonce`；`externalRuntime` 本身不能免除自动 `install(...)` 调用的授权。
+运行时 IIFE 的构建目标为 ES2019，动态加载使用浏览器原生 `import()`。
 :::
 
 ### 方式一：nonce 支持
 
-通过 `nonce` 选项为每个注入的 `<script>` 标签附加 CSP nonce（包括外链模式下的内联 `install(...)`）：
+通过 `nonce` 选项为注入的 `<script>` 标签附加 CSP nonce。
 
 ```ts
 resourceFallback({
@@ -31,26 +31,24 @@ resourceFallback({
 script-src 'self' 'nonce-XYZ123' https://cdn1.example.com https://cdn2.example.com;
 ```
 
-### 方式二：externalRuntime 外链模式（自动初始化仍需 nonce）
+<span id="方式二-externalruntime-外链模式-自动初始化仍需-nonce"></span>
 
-将 runtime IIFE 作为独立资源输出并通过 `<script src>` 引用，可以减少内联代码体积；插件自动生成的 `window.__RF__.install(...)` 仍会作为第二段内联 `<script>` 注入。因此 CSP 禁止未授权内联脚本时，需要同时配置 `nonce`：
+### 方式二：externalRuntime 外链模式 {#external-runtime}
+
+静态站点可以在禁止内联脚本的 CSP 下使用外链模式。插件将配置写入 `<script type="application/json">` 数据块，由外链 runtime 自动读取并安装。Vite 和 Webpack 默认输出 `__rf/runtime.<hash>.js`。
 
 ```ts
 resourceFallback({
-  nonce: 'XYZ123',
   externalRuntime: true,
-  externalRuntimePath: '/static/__rf/runtime.js',
   rules: [...],
 });
 ```
 
-::: tip 部署 runtime 文件
-外链模式需自行部署 `runtime.js`。可通过 `@resource-fallback/core` 的 `getRuntimeCode()` 获取文件内容；若它不在同源，还需在 `script-src` 中允许该来源。
-:::
+`script-src` 需要允许 runtime 和实际使用的脚本来源。同源 runtime 可由 `'self'` 授权，也可通过 `nonce` 授权。路径规则和自托管方式见[生产部署](./deployment.md#external-runtime)。
 
 ### externalRuntime 与 hooks
 
-`externalRuntime` 只解决 CSP 下 runtime script 的放置方式；它**不会**让构建配置里的函数变得可序列化。`buildInjectedTags()` 与插件自动生成的 `window.__RF__.install(...)` 调用都会先序列化配置对象，因此自动注入场景下 `hooks` 里的函数始终会被丢弃。
+内联和外链模式都将构建配置序列化为数据。`hooks` 里的函数会在序列化时丢弃。
 
 hooks 需要在 runtime 的**首次安装**时直接传入函数对象；插件已自动安装后，重复 `install()` 会被忽略。以下片段仅用于尚未安装的页面，完整启动顺序见[手动集成](./manual-integration.md)：
 
@@ -64,7 +62,7 @@ window.__RF__.install({
 });
 ```
 
-自动注入场景推荐优先使用 DOM `rf:*` 事件。严格 CSP 下，`nonce` 与 `externalRuntime` 是可组合的：前者授权内联初始化脚本，后者只决定 runtime IIFE 是否外链。
+自动注入场景可以使用 DOM `rf:*` 事件。
 
 ### 按资源类型配置 CSP
 
@@ -160,11 +158,9 @@ resourceFallback({
   ],
 });
 
-// 外链 runtime 模式；严格 CSP 下仍需授权自动内联 install(...)
+// 外链 runtime 模式
 resourceFallback({
-  nonce: 'XYZ123',
   externalRuntime: true,
-  externalRuntimePath: '/static/__rf/runtime.js',
   sri: 'keep',
   rules: [...],
 });

@@ -4,15 +4,15 @@ title: CSP & SRI
 
 # CSP & SRI
 
-resource-fallback injects a runtime `<script>` into `<head>` by default. In the default mode, one inline script runs the runtime IIFE and calls `install(...)`; with `externalRuntime`, only the runtime IIFE becomes external and the automatic `install(...)` call remains inline. This page covers CSP compliance, SRI strategies, and kill switches.
+By default, resource-fallback injects one inline script into `<head>` to run the runtime and call `install(...)`. With `externalRuntime`, an external script reads the configuration from the HTML and installs itself.
 
 ## CSP: no `unsafe-eval` required
 
-The runtime IIFE targets es2020 and uses native `import()` for dynamic loads — **not** `Function('u','return import(u)')`. CSP does **not** need `script-src 'unsafe-eval'`. Any automatically injected inline script still needs a `nonce`; `externalRuntime` does not authorize the automatic inline `install(...)` call.
+The runtime IIFE targets ES2019 and uses native `import()` for dynamic loads.
 
 ## CSP: nonce support
 
-Pass a nonce to every injected script tag, including the inline `install(...)` script used with `externalRuntime`:
+Set `nonce` to attach a CSP nonce to the injected script tags.
 
 ```ts
 resourceFallback({
@@ -29,38 +29,23 @@ script-src 'self' 'nonce-XYZ123' https://cdn1.example.com https://cdn2.example.c
 
 The nonce is applied to every injected script tag. Fallback domains used for script loading should also appear in `script-src` if scripts are loaded from those hosts.
 
-## CSP: externalRuntime (the automatic initializer still needs a nonce)
+<span id="csp-externalruntime-the-automatic-initializer-still-needs-a-nonce"></span>
 
-`externalRuntime` moves the runtime IIFE into an external script, which can reduce inline code. The plugin still injects a second inline `window.__RF__.install(...)` script, so CSP that forbids unauthorized inline scripts must also configure a nonce:
+## CSP with an external runtime {#external-runtime}
+
+Static sites can use external mode with a policy that prohibits inline scripts. The plugin puts the configuration in a `<script type="application/json">` data block. The external runtime reads it and installs itself. Vite and Webpack emit `__rf/runtime.<hash>.js` by default.
 
 ```ts
 resourceFallback({
-  nonce: 'XYZ123',
   externalRuntime: true,
-  externalRuntimePath: '/static/__rf/runtime.js',
   rules: [...],
 });
 ```
 
-Deploy `runtime.js` yourself — use `getRuntimeCode()` from `@resource-fallback/core` to get file contents:
-
-```ts
-import { getRuntimeCode } from '@resource-fallback/core';
-import { writeFileSync } from 'node:fs';
-
-writeFileSync('public/static/__rf/runtime.js', getRuntimeCode());
-```
-
-CSP example:
-
-```
-script-src 'self' 'nonce-XYZ123' https://cdn1.example.com;
-```
-
-If the runtime file is not same-origin, add its origin to `script-src` as well.
+Allow the runtime and the script origins you use in `script-src`. A same-origin runtime can use `'self'`, and the `nonce` option also works in external mode. See [production deployment](./deployment.md#external-runtime) for URL rules and self-hosting.
 
 ::: tip hooks with externalRuntime
-`externalRuntime` only changes where the runtime script is placed for CSP. It does **not** make build-config callbacks serializable. `buildInjectedTags()` and plugin-generated `window.__RF__.install(...)` calls still serialize config first, so function-valued `hooks` are dropped in auto-injected setups.
+Both modes serialize the build configuration as data and drop function-valued `hooks`.
 :::
 
 Live hooks must be supplied during the **first installation**. A repeated `install()` after plugin auto-initialization is ignored. The following only applies before installation; see [Manual integration](./manual-integration.md) for the full startup sequence:
@@ -75,7 +60,7 @@ window.__RF__.install({
 });
 ```
 
-For auto-injected setups, prefer DOM `rf:*` events. Under a strict CSP, `nonce` and `externalRuntime` are complementary: the nonce authorizes the inline initializer, while `externalRuntime` only controls where the runtime IIFE is placed.
+With automatic injection, use DOM `rf:*` events.
 
 ## CSP sources by resource type
 

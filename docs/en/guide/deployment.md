@@ -44,7 +44,15 @@ The origin fallback path must actually serve the file instead of forwarding back
 
 ## Deploy an external runtime {#external-runtime}
 
-`externalRuntime` generates a reference; deploy the runtime file yourself. Add a direct build dependency and export the file before building the application:
+Set `externalRuntime: true` to have Vite and Webpack emit `__rf/runtime.<hash>.js`. Publish that file alongside the HTML on the page origin. The filename changes with the runtime content, so the HTML can reference the runtime from its build.
+
+For a same-origin absolute asset prefix such as `/app/`, the runtime URL uses that prefix. With a CDN or relative asset prefix, the runtime URL is relative to the generated HTML file. If a SPA serves the same HTML at several route depths, use an absolute same-origin prefix or set an explicit runtime URL. If `<base href>` changes how the generated URL resolves, use `externalRuntimePath` to supply the full URL to a self-hosted runtime.
+
+The default `head-prepend` places the runtime early in `<head>`. If you select `head-append`, ensure the application entry runs after the runtime installs.
+
+### Self-hosting the runtime
+
+Set `externalRuntimePath` to a URL you deploy. Export the file with `getRuntimeCode()` from the same version of `@resource-fallback/core` as your plugin. A Vite dev server with `enableDev` can also serve this file from `public/`.
 
 ```bash
 pnpm add -D @resource-fallback/core
@@ -72,7 +80,7 @@ resourceFallback({
 });
 ```
 
-Vite copies public files into build output. For Webpack, publish this file to the same URL in your deployment step. Verify the runtime and subsequent initializer execute before application entry. Strict CSP must still authorize the automatic inline `install(...)`.
+Vite copies `public/` files into the build output. With Webpack, deploy the file to the configured URL. Update the self-hosted file on upgrade so new HTML loads a compatible runtime. Verify that the external runtime installs before application entry and that `script-src` allows the runtime and the script origins you use.
 
 ## Per-response nonce {#nonce}
 
@@ -83,7 +91,7 @@ The `nonce` option is a string, not an automatic dynamic value:
 3. Use that same value in the response's CSP `script-src 'nonce-value'` and authorize the actual resource origins.
 4. Ensure HTML caching never pairs an old nonce in the HTML with a new nonce in the header.
 
-For static hosting without response transformation, evaluate CSP hash authorization or [manual external initialization](./manual-integration.md). See [CSP and SRI](./csp-sri.md).
+For static hosting without response transformation, use the [external runtime](./csp-sri.md#external-runtime) or CSP hash authorization.
 
 ## Release acceptance {#verification}
 

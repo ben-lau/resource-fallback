@@ -44,7 +44,15 @@ resourceFallback({
 
 ## 部署外链 runtime {#external-runtime}
 
-`externalRuntime` 只生成引用，runtime 文件需要自行部署。先添加直接依赖，再在应用构建前导出文件：
+设置 `externalRuntime: true` 后，Vite 和 Webpack 会在构建目录生成 `__rf/runtime.<hash>.js`。将这个文件与 HTML 一起发布到页面所在站点。文件名随内容变化，HTML 可以引用与本次构建匹配的 runtime。
+
+应用资源使用 `/app/` 等同源绝对前缀时，外链 runtime 的 URL 也会以该前缀开头。应用资源使用 CDN 或相对前缀时，runtime URL 按生成的 HTML 文件位置计算。若 SPA 将同一个 HTML 用于不同层级的路由，可以使用同源绝对前缀，或显式指定 runtime URL。若 `<base href>` 改变了生成地址的解析结果，可用 `externalRuntimePath` 指定完整的自托管 URL。
+
+默认的 `head-prepend` 会把 runtime 放在 `<head>` 的前部。选择 `head-append` 时，请确保应用入口在 runtime 完成安装后执行。
+
+### 自托管 runtime
+
+`externalRuntimePath` 指定由你部署的 URL。使用与插件版本一致的 `@resource-fallback/core`，通过 `getRuntimeCode()` 导出 runtime 文件。启用 `enableDev` 的 Vite 开发服务也可以通过 `public/` 提供这个文件。
 
 ```bash
 pnpm add -D @resource-fallback/core
@@ -72,7 +80,7 @@ resourceFallback({
 });
 ```
 
-Vite 会把 public 文件复制到输出目录；Webpack 项目需在发布步骤把该文件放到同一 URL。检查 runtime 与后面的初始化脚本都先于应用入口执行。严格 CSP 下自动内联 `install(...)` 仍需授权。
+Vite 会把 `public/` 文件复制到输出目录。Webpack 项目可在发布步骤把文件部署到对应 URL。升级时应同步更新自托管文件，避免新 HTML 引用仍在缓存中的旧 runtime。检查外链 runtime 能先于应用入口完成安装，且实际的 `script-src` 允许该文件和脚本资源来源。
 
 ## 每响应 nonce {#nonce}
 
@@ -83,7 +91,7 @@ Vite 会把 public 文件复制到输出目录；Webpack 项目需在发布步�
 3. 同一响应的 CSP `script-src` 使用相同的 `'nonce-值'`，并允许实际使用的资源来源。
 4. 确认 HTML 缓存层不会把旧 nonce 的 HTML 与新 CSP 响应头混用。
 
-纯静态托管无法执行这一步时，应选择适合部署环境的 CSP hash 授权或[手动外链初始化](./manual-integration.md)。完整策略见 [CSP 与 SRI](./csp-sri.md)。
+对于没有响应转换的静态托管，可以使用[外链 runtime](./csp-sri.md#external-runtime) 或 CSP hash 授权。
 
 ## 发布验收 {#verification}
 

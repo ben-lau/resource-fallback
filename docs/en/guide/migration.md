@@ -11,7 +11,7 @@ This page is for library users. The displayed documentation version comes from r
 
 1. Record installed versions, build configuration, and worker path/scope; retain rollback HTML and artifacts.
 2. Upgrade the plugin you use. All three packages release together; direct core users should also check the core version so custom runtime files match the plugin.
-3. Rebuild and deploy runtime, SW, and assets. Upgrading a plugin does not automatically redeploy a manually hosted external runtime.
+3. Rebuild and deploy the runtime, SW, and assets with the HTML. If you set `externalRuntimePath`, deploy the runtime from the matching version.
 
 ```bash
 # Choose your plugin
@@ -21,6 +21,8 @@ pnpm up -D @resource-fallback/webpack-plugin
 ```
 
 ## Current behavior and older assumptions {#behavior}
+
+External mode now reads its configuration from a JSON data block in the HTML. On upgrade, use the plugin's generated `__rf/runtime.<hash>.js`, or deploy the matching runtime to your self-hosted URL before publishing the new HTML.
 
 | Older assumption or usage                         | Current migration                                                                          |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------ |

@@ -21,11 +21,12 @@ Declared support, example dependencies, and CI coverage are separate. Verify fai
 
 Before publishing to npm, clean consumer projects install the candidate `.tgz` files and verify the ESM and CommonJS entries, production builds, and recovery of entry scripts and lazy chunks from the origin when the primary CDN fails in Chromium.
 
-| Bundler                           | Node.js   |
-| --------------------------------- | --------- |
-| Vite 4.0.0                        | 18        |
-| Vite 7 and 8                      | 22        |
-| Webpack 5 + html-webpack-plugin 5 | 18 and 22 |
+| Bundler                                     | Node.js   |
+| ------------------------------------------- | --------- |
+| Vite 4.0.0                                  | 18        |
+| Vite 7 and 8                                | 22        |
+| Webpack 5 + html-webpack-plugin 5           | 18 and 22 |
+| Webpack 5.106.2 + html-webpack-plugin 4.5.2 | 18        |
 
 Packages declare support for Vite `>=4` and Node `>=18`. Regular CI runs unit tests on Node 20/22/24, and the release checks cover the combinations above.
 

@@ -78,7 +78,9 @@ const tags = buildInjectedTags({
 // ]
 ```
 
-Note: `buildInjectedTags()` and plugin-generated `window.__RF__.install(...)` calls always serialize config before it reaches the page. Functions inside `hooks` — and any other function-valued fields — are dropped at that step. `externalRuntime` externalizes only the runtime IIFE; the automatic `install(...)` call is still an inline script and needs a nonce or equivalent authorization under a strict CSP. It also does not preserve those functions. For auto-injected setups, prefer DOM `rf:*` events. Supply live hooks in the first manual browser installation. Repeating `install()` after plugin initialization does not add hooks; see [Manual integration](https://ben-lau.github.io/resource-fallback/en/guide/manual-integration).
+`buildInjectedTags()` serializes configuration and drops function values in both modes. With `externalRuntime`, it returns a JSON data block and an external script tag. If you call this helper directly, deploy the referenced runtime using `getRuntimeCode()`.
+
+Use DOM `rf:*` events with automatic injection. Supply live hooks during the first manual browser installation. See [manual integration](https://ben-lau.github.io/resource-fallback/en/guide/manual-integration) for the startup order.
 
 ## Browser Runtime
 

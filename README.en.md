@@ -183,24 +183,24 @@ Full TypeScript types: [`packages/core/src/types.ts`](packages/core/src/types.ts
 
 ### PluginOptions
 
-| Field                 | Type                              | Default              | Description                                                                                                                                    |
-| --------------------- | --------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rules`               | `FallbackRule[]`                  | **Required**         | Fallback rules; compilation sorts by descending `base` length so longer prefixes match first                                                   |
-| `defaults`            | `{ retry?, circuit? }`            | —                    | Default retry/circuit config for all rules                                                                                                     |
-| `timeouts`            | `{ attemptMs?, sessionMs? }`      | 30,000 / 120,000     | Per-attempt and per-session deadlines in milliseconds                                                                                          |
-| `debug`               | `boolean \| 'auto'`               | `'auto'`             | `true` always logs; `'auto'` controlled via `localStorage.__RF_DEBUG__`                                                                        |
-| `sri`                 | `'strip' \| 'keep' \| 'strict'`   | `'strip'`            | Handling `integrity` on recovery tags, including same-URL retries                                                                              |
-| `enableDev`           | `boolean`                         | `false`              | Whether to activate in dev mode                                                                                                                |
-| `nonce`               | `string`                          | —                    | CSP nonce appended to every injected `<script>`, including the automatic inline `install(...)`                                                 |
-| `externalRuntime`     | `boolean`                         | `false`              | Externalizes only the runtime IIFE; automatic `install(...)` stays inline and needs CSP authorization; it does not preserve build-config hooks |
-| `externalRuntimePath` | `string`                          | `'/__rf/runtime.js'` | Path for the external runtime script                                                                                                           |
-| `injectPreconnect`    | `boolean`                         | `true`               | Inject `<link rel="preconnect">` for each fallback domain                                                                                      |
-| `htmlInject`          | `'head-prepend' \| 'head-append'` | `'head-prepend'`     | Position in `<head>` for injection                                                                                                             |
-| `serviceWorker`       | `boolean \| ServiceWorkerOptions` | `false`              | Enable Hybrid SW for non-script subresources and controlled CSS `@import`                                                                      |
-| `hooks`               | `RuntimeHooks`                    | —                    | Functions in serialized config are dropped; for auto-injected setups prefer DOM `rf:*` events                                                  |
-| `disableGlobals`      | `string[]`                        | `['__RF_DISABLE__']` | Additional kill-switch global variable names                                                                                                   |
-| `disableQueryParam`   | `string`                          | `'__rf'`             | Query param name that disables runtime when set to `off`                                                                                       |
-| `disableCookie`       | `string`                          | `'__rf_disable'`     | Cookie name that disables runtime when set to `1`                                                                                              |
+| Field                 | Type                              | Default              | Description                                                                                   |
+| --------------------- | --------------------------------- | -------------------- | --------------------------------------------------------------------------------------------- |
+| `rules`               | `FallbackRule[]`                  | **Required**         | Fallback rules; compilation sorts by descending `base` length so longer prefixes match first  |
+| `defaults`            | `{ retry?, circuit? }`            | —                    | Default retry/circuit config for all rules                                                    |
+| `timeouts`            | `{ attemptMs?, sessionMs? }`      | 30,000 / 120,000     | Per-attempt and per-session deadlines in milliseconds                                         |
+| `debug`               | `boolean \| 'auto'`               | `'auto'`             | `true` always logs; `'auto'` controlled via `localStorage.__RF_DEBUG__`                       |
+| `sri`                 | `'strip' \| 'keep' \| 'strict'`   | `'strip'`            | Handling `integrity` on recovery tags, including same-URL retries                             |
+| `enableDev`           | `boolean`                         | `false`              | Whether to activate in dev mode                                                               |
+| `nonce`               | `string`                          | —                    | CSP nonce appended to each injected `<script>`                                                |
+| `externalRuntime`     | `boolean`                         | `false`              | Install from JSON using an external script. Builds emit `__rf/runtime.<hash>.js` by default   |
+| `externalRuntimePath` | `string`                          | —                    | Self-hosted runtime URL. Deploy the runtime from the same package version                     |
+| `injectPreconnect`    | `boolean`                         | `true`               | Inject `<link rel="preconnect">` for each fallback domain                                     |
+| `htmlInject`          | `'head-prepend' \| 'head-append'` | `'head-prepend'`     | Position in `<head>` for injection                                                            |
+| `serviceWorker`       | `boolean \| ServiceWorkerOptions` | `false`              | Enable Hybrid SW for non-script subresources and controlled CSS `@import`                     |
+| `hooks`               | `RuntimeHooks`                    | —                    | Functions in serialized config are dropped; for auto-injected setups prefer DOM `rf:*` events |
+| `disableGlobals`      | `string[]`                        | `['__RF_DISABLE__']` | Additional kill-switch global variable names                                                  |
+| `disableQueryParam`   | `string`                          | `'__rf'`             | Query param name that disables runtime when set to `off`                                      |
+| `disableCookie`       | `string`                          | `'__rf_disable'`     | Cookie name that disables runtime when set to `1`                                             |
 
 ### FallbackRule
 
@@ -273,7 +273,7 @@ The page-side RecoveryCoordinator shares one in-flight recovery Promise per `own
 
 ## Hooks and serialization limits
 
-`buildInjectedTags()` and plugin-generated `window.__RF__.install(...)` calls both serialize the config before it reaches the page. Function values, including `hooks.onRetry` / `onFallback` / `onSuccess` / `onError`, are dropped during that step. `externalRuntime` only moves the runtime IIFE into a separate `<script src>`; the generated install call still uses the same serialized config.
+Both inline and external modes serialize configuration during the build. Serialization drops function values, including `hooks.onRetry`, `onFallback`, `onSuccess`, and `onError`.
 
 So:
 
@@ -311,23 +311,18 @@ Application code can listen via `window.addEventListener('rf:fallback', (e) => {
 
 ## CSP Guide
 
-The runtime is injected as an **inline `<script>`** in `<head>` by default. `externalRuntime` externalizes only the runtime IIFE; the generated `window.__RF__.install(...)` call remains an inline `<script>`, so a strict CSP still needs a nonce or equivalent authorization for it:
+The default mode injects an inline script into `<head>` that a CSP nonce can authorize. With `externalRuntime`, Vite and Webpack emit a fingerprinted runtime by default. The external script reads its configuration from the HTML and installs itself.
 
 ```ts
 // Option 1: nonce
 resourceFallback({ nonce: 'XYZ123', ... })
 // CSP: script-src 'self' 'nonce-XYZ123' https://cdn1.example.com https://cdn2.example.com;
 
-// Option 2: external runtime; the automatic initializer still needs a nonce
-resourceFallback({
-  nonce: 'XYZ123',
-  externalRuntime: true,
-  externalRuntimePath: '/static/__rf/runtime.js',
-  ...
-})
+// Option 2: external runtime
+resourceFallback({ externalRuntime: true, ... })
 ```
 
-For external mode, deploy `runtime.js` yourself — use `getRuntimeCode()` to get the file contents. CSP must also allow the runtime origin (`'self'` when it is same-origin) and the fallback origins actually used.
+External mode works on static sites that prohibit inline scripts. Allow the runtime and the application script origins you use in `script-src`. See [production deployment](./docs/en/guide/deployment.md#external-runtime) for self-hosted paths and upgrades.
 
 ## SRI Strategies
 

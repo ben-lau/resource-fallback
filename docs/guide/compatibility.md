@@ -21,11 +21,12 @@ description: 区分构建器的支持声明、示例依赖、浏览器运行要�
 
 正式 npm 发布前，在独立消费项目中安装待发布的 `.tgz`，验证 ESM 和 CommonJS 入口、生产构建，以及 Chromium 在主 CDN 请求失败时能否从源站加载入口脚本和懒加载 chunk。当前验收组合如下。
 
-| 构建器                            | Node.js |
-| --------------------------------- | ------- |
-| Vite 4.0.0                        | 18      |
-| Vite 7、8                         | 22      |
-| Webpack 5 + html-webpack-plugin 5 | 18、22  |
+| 构建器                                      | Node.js |
+| ------------------------------------------- | ------- |
+| Vite 4.0.0                                  | 18      |
+| Vite 7、8                                   | 22      |
+| Webpack 5 + html-webpack-plugin 5           | 18、22  |
+| Webpack 5.106.2 + html-webpack-plugin 4.5.2 | 18      |
 
 包声明支持 Vite `>=4`、Node `>=18`。常规 CI 的单元测试矩阵为 Node 20/22/24，发布验收覆盖上表列出的组合。
 

@@ -78,7 +78,9 @@ const tags = buildInjectedTags({
 // ]
 ```
 
-注意：`buildInjectedTags()` 和插件自动生成的 `window.__RF__.install(...)` 调用都会先序列化配置对象。`hooks` 里的函数、以及其他函数类型字段，都会在这一阶段被丢弃。`externalRuntime` 只把 runtime IIFE 改为外链，自动 `install(...)` 仍是一段内联脚本；严格 CSP 下应为它配置 nonce 或等效授权。它同样不会保留这些函数；自动注入场景推荐监听 DOM `rf:*` 事件。JS hooks 需在首次手动安装时传入；重复 `install()` 不会更新 hooks，详见[手动集成](https://ben-lau.github.io/resource-fallback/guide/manual-integration)。
+`buildInjectedTags()` 在两种模式下都会序列化配置并丢弃函数值。开启 `externalRuntime` 时，它返回 JSON 数据块和外链脚本标签。直接使用此函数时，请通过 `getRuntimeCode()` 部署标签所引用的 runtime。
+
+自动注入场景可以监听 DOM `rf:*` 事件。JS hooks 需在首次手动安装时传入。完整启动顺序见[手动集成](https://ben-lau.github.io/resource-fallback/guide/manual-integration)。
 
 ## 浏览器运行时
 

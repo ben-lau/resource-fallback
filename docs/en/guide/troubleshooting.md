@@ -31,7 +31,7 @@ If only a route fails, start with that route's JS and CSS requests. Handle termi
 ## Check the runtime and rule match {#rule-match}
 
 1. In Network, find the first failed URL, including its path. Compare it with the build's Vite `base` or Webpack `output.publicPath`, then check which `rules[].base` matches the actual request. The longest matching prefix wins.
-2. Check the built HTML and Console. Confirm that the runtime and its initialization script loaded and that the [kill switch](./csp-sri.md) is inactive. With `externalRuntime`, check the runtime URL and the CSP permission for inline initialization.
+2. Check the built HTML and Console. Confirm that the runtime installed and check the [kill switch](./csp-sri.md) settings. With `externalRuntime`, verify the runtime URL, `script-src` authorization, and the version of any self-hosted runtime.
 3. Register [event listeners](./runtime-events.md) before triggering the lazy load. By default, Vite enables full dynamic import recovery in production builds. Follow the [verification steps](./quick-start.md#verification) to reproduce it.
 
 If the same URL recovers after `rf:retry`, expect `rf:success` as the terminal event. With `retry.max: 0`, a matching load failure can go directly to the next destination.

@@ -91,7 +91,7 @@ feat!: rename config option `retryCount` to `maxRetries`
 1. 提交 `feat:` / `fix:` 类型 commits 到 `main`
 2. release-please 自动创建/更新 Release PR
 3. 合并 Release PR → 自动创建 GitHub Release + tag
-4. `Verify Release` 从该提交构建并打包三个 npm 包，用独立消费项目安装候选 `.tgz`，验证包入口、生产构建和 Chromium 中的入口及懒加载回退
+4. `Verify Release` 从该提交构建并打包三个 npm 包，用独立消费项目安装候选 `.tgz`，验证包入口、生产构建，以及 Chromium 在禁止内联脚本的 CSP 下的入口和懒加载回退
 5. 验收通过后，自动将同一批 `.tgz` 按 core、Vite 插件、Webpack 插件的顺序发布到 npm
 
 需要补发 npm 包时，在对应的发布 tag 上手动触发 `Release Please`。这会运行同一套验收和 npm 发布任务。想单独检查某个分支或 tag 的候选包，可以手动触发 `Verify Release`。验收组合见[兼容性](./docs/guide/compatibility.md)。

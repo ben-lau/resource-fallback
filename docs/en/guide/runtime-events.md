@@ -141,7 +141,7 @@ window.__RF__.install({
 ```
 
 ::: warning Hook serialization limits
-`buildInjectedTags()` and plugin-generated `window.__RF__.install(...)` calls always serialize the config before it reaches the page, so function hooks from build config are dropped. `externalRuntime` externalizes only the runtime IIFE; the automatic `install(...)` call remains inline, and it does not preserve those functions. For auto-injected setups, use DOM `rf:*` events instead.
+Both inline and external modes serialize the build configuration and drop function hooks. Use DOM `rf:*` events with automatic injection.
 :::
 
 ## Monitoring integration

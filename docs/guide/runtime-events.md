@@ -175,7 +175,7 @@ window.__RF__.install({
 ```
 
 ::: warning hooks 限制
-`buildInjectedTags()` 与插件自动生成的 `install(...)` 调用都会先序列化配置对象，因此构建配置里的函数钩子总会被丢弃。`externalRuntime` 只把 runtime IIFE 改为外链，自动 `install(...)` 仍是内联脚本；它同样不会保留这些函数。自动注入场景请使用 DOM `rf:*` 事件；如需 hooks，请按[手动集成](./manual-integration.md)在首次安装时传入；重复 `install()` 不会更新订阅。
+内联和外链模式都在构建时序列化配置，函数钩子会被丢弃。自动注入场景可以使用 DOM `rf:*` 事件。如需 hooks，请按[手动集成](./manual-integration.md)在首次安装时传入。重复 `install()` 不会更新订阅。
 :::
 
 ## HookBus 与 adapter 关系

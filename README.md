@@ -183,24 +183,24 @@ module.exports = {
 
 ### PluginOptions
 
-| 字段                  | 类型                              | 默认值               | 说明                                                                                              |
-| --------------------- | --------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
-| `rules`               | `FallbackRule[]`                  | **必填**             | 回退规则数组；编译时按 `base` 长度降序排序，匹配时优先更长前缀                                    |
-| `defaults`            | `{ retry?, circuit? }`            | —                    | 所有规则的默认重试/熔断配置                                                                       |
-| `timeouts`            | `{ attemptMs?, sessionMs? }`      | 30,000 / 120,000     | 单次尝试与整个会话的超时（毫秒）                                                                  |
-| `debug`               | `boolean \| 'auto'`               | `'auto'`             | `true` 始终打印日志；`'auto'` 通过 `localStorage.__RF_DEBUG__` 控制                               |
-| `sri`                 | `'strip' \| 'keep' \| 'strict'`   | `'strip'`            | 创建恢复标签时对 `integrity` 的处理，包括同地址重试                                               |
-| `enableDev`           | `boolean`                         | `false`              | 开发模式下是否启用                                                                                |
-| `nonce`               | `string`                          | —                    | 附加到每个注入 `<script>`（包括自动内联 `install(...)`）的 CSP nonce                              |
-| `externalRuntime`     | `boolean`                         | `false`              | 只把 runtime IIFE 改为外链；自动 `install(...)` 仍内联且需 CSP 授权；不会保留构建配置里的函数钩子 |
-| `externalRuntimePath` | `string`                          | `'/__rf/runtime.js'` | 外链运行时的路径                                                                                  |
-| `injectPreconnect`    | `boolean`                         | `true`               | 为每个 fallback 域名注入 `<link rel="preconnect">`                                                |
-| `htmlInject`          | `'head-prepend' \| 'head-append'` | `'head-prepend'`     | 注入到 `<head>` 的位置                                                                            |
-| `serviceWorker`       | `boolean \| ServiceWorkerOptions` | `false`              | 启用 Hybrid SW，接管非脚本子资源和受控 CSS `@import`                                              |
-| `hooks`               | `RuntimeHooks`                    | —                    | 配置对象中的函数在序列化到页面时会被丢弃；自动注入场景推荐监听 DOM `rf:*` 事件                    |
-| `disableGlobals`      | `string[]`                        | `['__RF_DISABLE__']` | 额外的 kill-switch 全局变量名                                                                     |
-| `disableQueryParam`   | `string`                          | `'__rf'`             | 值为 `off` 时禁用运行时的查询参数名                                                               |
-| `disableCookie`       | `string`                          | `'__rf_disable'`     | 值为 `1` 时禁用运行时的 cookie 名                                                                 |
+| 字段                  | 类型                              | 默认值               | 说明                                                                           |
+| --------------------- | --------------------------------- | -------------------- | ------------------------------------------------------------------------------ |
+| `rules`               | `FallbackRule[]`                  | **必填**             | 回退规则数组；编译时按 `base` 长度降序排序，匹配时优先更长前缀                 |
+| `defaults`            | `{ retry?, circuit? }`            | —                    | 所有规则的默认重试/熔断配置                                                    |
+| `timeouts`            | `{ attemptMs?, sessionMs? }`      | 30,000 / 120,000     | 单次尝试与整个会话的超时（毫秒）                                               |
+| `debug`               | `boolean \| 'auto'`               | `'auto'`             | `true` 始终打印日志；`'auto'` 通过 `localStorage.__RF_DEBUG__` 控制            |
+| `sri`                 | `'strip' \| 'keep' \| 'strict'`   | `'strip'`            | 创建恢复标签时对 `integrity` 的处理，包括同地址重试                            |
+| `enableDev`           | `boolean`                         | `false`              | 开发模式下是否启用                                                             |
+| `nonce`               | `string`                          | —                    | 附加到每个注入 `<script>` 的 CSP nonce                                         |
+| `externalRuntime`     | `boolean`                         | `false`              | 外链 runtime 读取 JSON 并自动安装。默认构建产物为 `__rf/runtime.<hash>.js`     |
+| `externalRuntimePath` | `string`                          | —                    | 自托管 runtime URL，指定后由使用方部署同版本的 runtime                         |
+| `injectPreconnect`    | `boolean`                         | `true`               | 为每个 fallback 域名注入 `<link rel="preconnect">`                             |
+| `htmlInject`          | `'head-prepend' \| 'head-append'` | `'head-prepend'`     | 注入到 `<head>` 的位置                                                         |
+| `serviceWorker`       | `boolean \| ServiceWorkerOptions` | `false`              | 启用 Hybrid SW，接管非脚本子资源和受控 CSS `@import`                           |
+| `hooks`               | `RuntimeHooks`                    | —                    | 配置对象中的函数在序列化到页面时会被丢弃；自动注入场景推荐监听 DOM `rf:*` 事件 |
+| `disableGlobals`      | `string[]`                        | `['__RF_DISABLE__']` | 额外的 kill-switch 全局变量名                                                  |
+| `disableQueryParam`   | `string`                          | `'__rf'`             | 值为 `off` 时禁用运行时的查询参数名                                            |
+| `disableCookie`       | `string`                          | `'__rf_disable'`     | 值为 `1` 时禁用运行时的 cookie 名                                              |
 
 ### FallbackRule
 
@@ -273,7 +273,7 @@ SW 熔断状态保存在对应版本的 worker 内存中。网络请求和缓存
 
 ## hooks 与序列化限制
 
-`buildInjectedTags()` 与插件自动生成的 `window.__RF__.install(...)` 调用都会先序列化配置对象；其中的函数值（包括 `hooks.onRetry` / `onFallback` / `onSuccess` / `onError`）会被丢弃。`externalRuntime` 只把 runtime IIFE 改成外链 `<script src>`，后续自动注入的 `install(...)` 仍然使用同一套序列化逻辑。
+内联模式与外链模式都在构建时序列化配置。`hooks.onRetry`、`onFallback`、`onSuccess` 和 `onError` 等函数值会在序列化时丢弃。
 
 因此：
 
@@ -311,23 +311,18 @@ SW 熔断状态保存在对应版本的 worker 内存中。网络请求和缓存
 
 ## CSP 指南
 
-运行时默认以**内联 `<script>`** 注入 `<head>`，需要配合 CSP 使用。`externalRuntime` 只会把 runtime IIFE 改为外链；自动生成的 `window.__RF__.install(...)` 仍是一段内联 `<script>`，因此严格 CSP 下仍需为它提供 nonce 或等效授权：
+默认模式在 `<head>` 中注入内联脚本，可用 CSP nonce 授权。开启 `externalRuntime` 后，Vite 和 Webpack 默认输出带内容哈希的 runtime，由外链脚本读取 HTML 中的 JSON 配置并安装。
 
 ```ts
 // 方式一：通过 nonce
 resourceFallback({ nonce: 'XYZ123', ... })
 // CSP: script-src 'self' 'nonce-XYZ123' https://cdn1.example.com https://cdn2.example.com;
 
-// 方式二：外链 runtime；自动初始化脚本仍需 nonce
-resourceFallback({
-  nonce: 'XYZ123',
-  externalRuntime: true,
-  externalRuntimePath: '/static/__rf/runtime.js',
-  ...
-})
+// 方式二：外链 runtime
+resourceFallback({ externalRuntime: true, ... })
 ```
 
-外链模式需自行部署 `runtime.js`，可通过 `getRuntimeCode()` 获取文件内容。CSP 还应允许 runtime 文件所在的来源（同源时通常是 `'self'`）及实际使用的 fallback 域名。
+外链模式适用于禁止内联脚本的静态站点。`script-src` 需要允许 runtime 和实际使用的应用脚本来源。自托管路径与升级方式见[生产部署](./docs/guide/deployment.md#external-runtime)。
 
 ## SRI 策略
 

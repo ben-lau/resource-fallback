@@ -11,7 +11,7 @@ description: 升级 resource-fallback 时核对规则、事件、熔断器、SW 
 
 1. 记录当前安装版本、构建配置和线上 SW path/scope；保留可回滚的 HTML 与构建产物。
 2. 升级实际使用的插件。三个包同步发布，直接依赖 core 的项目应同时核对 core 版本，避免自定义 runtime 文件与插件来自不同版本。
-3. 重新构建并发布 runtime、SW 和资源。externalRuntime 的文件不会因为升级插件自动更新部署位置。
+3. 重新构建并随 HTML 发布 runtime、SW 和资源。若配置了 `externalRuntimePath`，同步部署同版本的 runtime。
 
 ```bash
 # 根据项目选择一个插件
@@ -21,6 +21,8 @@ pnpm up -D @resource-fallback/webpack-plugin
 ```
 
 ## 当前行为与旧配置 {#behavior}
+
+外链模式现在从 HTML 的 JSON 数据块读取配置。从旧版本升级时，可使用插件自动输出的 `__rf/runtime.<hash>.js`。若保留自托管 URL，发布新 HTML 前先部署能读取 JSON 配置的同版本 runtime。
 
 | 旧假设或用法                       | 当前迁移方式                                                              |
 | ---------------------------------- | ------------------------------------------------------------------------- |

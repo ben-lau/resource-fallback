@@ -31,7 +31,7 @@ outline: [2, 3]
 ## 确认运行时和规则匹配 {#rule-match}
 
 1. 在 Network 找到首次失败的 URL，包含完整路径。Vite 对照构建配置的 `base`，Webpack 对照 `output.publicPath`，再核对 `rules[].base` 是否匹配实际发出的 URL。多条规则命中时优先匹配最长前缀。
-2. 检查产出的 HTML 和 Console。确认运行时与初始化脚本都已加载，当前页面没有通过 [Kill Switch](./csp-sri.md) 禁用回退。使用 `externalRuntime` 时，也要检查外链资源路径和内联初始化脚本的 CSP 授权。
+2. 检查产出的 HTML 和 Console，确认 runtime 已完成安装，并核对 [Kill Switch](./csp-sri.md) 的配置。使用 `externalRuntime` 时，检查 runtime URL、`script-src` 授权以及自托管文件与 HTML 的版本是否匹配。
 3. 在触发懒加载前注册 [事件监听](./runtime-events.md)。Vite 默认只在构建模式启用完整的动态导入回退，按[快速开始的验证步骤](./quick-start.md#验证)复现。
 
 出现 `rf:retry` 后，如果同一 URL 已恢复，预期下一条终态事件是 `rf:success`。将 `retry.max` 设为 `0` 时，匹配的加载失败可以直接进入候选切换。

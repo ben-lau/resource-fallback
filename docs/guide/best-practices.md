@@ -139,18 +139,16 @@ pnpm --filter @resource-fallback-example/webpack-react start
 
 ### externalRuntime 部署
 
-若希望将 runtime IIFE 部署为外链资源，可使用外链模式。它不会移除自动注入的内联 `install(...)` 调用；严格 CSP 下仍需提供 nonce：
+静态站点可开启外链模式，让插件构建 runtime 并从 HTML 的 JSON 配置自动安装。
 
 ```ts
 resourceFallback({
-  nonce: 'XYZ123',
   externalRuntime: true,
-  externalRuntimePath: '/static/__rf/runtime.js',
   rules: [...],
 });
 ```
 
-构建后通过 `getRuntimeCode()` 获取 runtime 内容，部署到 CDN 或静态资源目录。
+将生成的 runtime 与 HTML 一起发布。自托管方式见[生产部署](./deployment.md#external-runtime)。
 
 ### Preconnect 优化
 
