@@ -34,6 +34,13 @@ try {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     for (const route of [
       '',
+      'en/',
+      'guide/recovery-lab',
+      'en/guide/recovery-lab',
+      'experience/evolution',
+      'en/experience/evolution',
+      'design/architecture',
+      'en/design/architecture',
       'guide/configuration',
       'guide/url-preview',
       'reference/',
@@ -182,6 +189,72 @@ try {
   );
 
   await page.goto(server.url);
+  const stage = page.locator('#folio');
+  const strip = page.locator('#timeline');
+  await expect(page.locator('#replay')).toBeEnabled();
+  await expect(strip).toHaveAttribute('aria-valuemax', '7');
+  await expect(stage).toHaveAttribute('data-kind', 'miss');
+  const book = await page.locator('#pageTurn').boundingBox();
+  await page.mouse.move(book.x + book.width * 0.83, book.y + book.height * 0.73);
+  await page.mouse.down();
+  await page.mouse.move(book.x + book.width * 0.54, book.y + book.height * 0.61, { steps: 8 });
+  await expect(stage).toHaveAttribute('data-held', 'true');
+  await expect(stage).toHaveAttribute('data-kind', 'success', { timeout: 18000 });
+  await page.mouse.up();
+  await expect(page.locator('#lineTide')).toContainText('4 次请求');
+  await page.keyboard.down('c');
+  await expect(stage).toHaveAttribute('data-kind', 'failed');
+  await page.keyboard.up('c');
+  await expect(stage).toHaveAttribute('data-kind', 'success');
+  await page.locator('#inspect').click();
+  await expect(page.locator('#cutaway .trace span')).toHaveCount(7);
+  await page.locator('#explain').click();
+  for (const [site, steps, result] of [
+    [1, 10, 'success'],
+    [2, 12, 'failed'],
+    [0, 2, 'success'],
+  ]) {
+    await page.locator('#sources button').nth(site).click();
+    await expect(strip).toHaveAttribute('aria-valuemax', String(steps));
+    await strip.press('End');
+    await expect(stage).toHaveAttribute('data-kind', result);
+  }
+  await page.locator('#defaultMode').click();
+  await expect(stage).toHaveAttribute('data-kind', 'miss');
+  await page.locator('#explode').click();
+  await page.locator('#jitter').click();
+  await expect(page.locator('.graph-foot strong')).toHaveText('32 / 32');
+  await page.locator('#counts button').last().click();
+  await expect(strip).toHaveAttribute('aria-valuemax', '8');
+  await page.locator('#plot').press('ArrowRight');
+  await page.locator('#toFrame').click();
+  await expect(stage).toHaveAttribute('data-kind', 'retry');
+  await expect(strip).toHaveAttribute('aria-valuenow', '4');
+  await page.locator('.bundlers button').last().click();
+  await page.locator('#setup input').first().check();
+  await expect(page.locator('.snippet pre')).toContainText('ResourceFallbackWebpackPlugin');
+  await expect(page.locator('.snippet pre')).toContainText('max: 3');
+  await expect(page.locator('.snippet pre')).toContainText('jitter: false');
+  await expect(page.locator('.snippet pre')).toContainText('externalRuntime: true');
+  report.interactions.push(
+    'Book gesture, event frames, host availability, comparison, retry selection and config generation',
+  );
+  await page.locator('.rf-language').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
+  await expect(page.locator('#replay')).toHaveText('Turn the page');
+  await page.locator('.VPSwitchAppearance').first().click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.locator('.rf-top a').nth(2).click();
+  await page.getByRole('button', { name: 'cover.webp' }).click();
+  await expect(page.locator('.ownership-lab .path')).toContainText('Service Worker');
+  await page.locator('.rf-language').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.locator('.VPSwitchAppearance').first().click();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  report.interactions.push('Language and theme across client navigation, ownership walkthrough');
+
+  await page.goto(server.url + 'guide/recovery-lab');
   for (const [scenario, count, event] of [
     ['backup', 3, 'rf:success'],
     ['origin', 5, 'rf:success'],
@@ -244,10 +317,15 @@ try {
     viewport: { width: 390, height: 844 },
   });
   const reducedPage = await reduced.newPage();
-  await reducedPage.goto(server.url);
+  await reducedPage.goto(server.url + 'guide/recovery-lab');
   await reducedPage.getByRole('button', { name: '播放回退' }).click();
   await expect(reducedPage.locator('.trace-log')).toHaveAttribute('open', '');
   report.interactions.push('Reduced motion reveals event log without animation');
+  await reducedPage.goto(server.url);
+  await expect(reducedPage.locator('#replay')).toBeEnabled();
+  await expect(reducedPage.locator('#ambience')).toHaveAccessibleName('开启纸页微动');
+  await reducedPage.getByRole('button', { name: '下一帧', exact: true }).click();
+  await expect(reducedPage.locator('#folio')).toHaveAttribute('data-kind', 'retry');
   await reduced.close();
   await context.close();
 } catch (error) {

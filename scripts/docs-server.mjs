@@ -15,6 +15,7 @@ export async function serveDocs() {
     '.woff2': 'font/woff2',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
+    '.webp': 'image/webp',
   };
   const server = createServer(async (request, response) => {
     try {

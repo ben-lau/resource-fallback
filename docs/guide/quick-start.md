@@ -5,7 +5,9 @@ outline: [2, 3]
 
 # 快速开始
 
-选择你的构建工具，配置资源 URL 的匹配前缀与候选地址，然后用生产构建验证一次 CDN 故障。先看[首页的请求演练](../index.md#rf-trace-title)，再用自己的构建复现。
+选择你的构建工具，配置资源 URL 的匹配前缀与候选地址，然后用生产构建验证一次 CDN 故障。先看[事件回放](./recovery-lab.md#rf-trace-title)，再用自己的构建复现。
+
+[在重试实验里生成配置](../index.md#setup)，可以切换 Vite 与 Webpack、调整重试预算、启用外链运行时。
 
 ## 安装
 
@@ -88,7 +90,7 @@ Webpack 插件依赖 `html-webpack-plugin` 自动注入运行时。如果项目�
 
 ### 对照请求演练 {#read-the-replay}
 
-首页演练使用 `https://cdn1.example.com/` 作为 `rules[].base`，依次尝试 `https://cdn2.example.com/` 和 `'/'` 两个回退前缀。它把 `retry.max` 设为 `1`，因此每个地址首次加载失败后还有一次重试机会。
+[事件回放](./recovery-lab.md#rf-trace-title)使用 `https://cdn1.example.com/` 作为 `rules[].base`，依次尝试 `https://cdn2.example.com/` 和 `'/'` 两个回退前缀。它把 `retry.max` 设为 `1`，因此每个地址首次加载失败后还有一次重试机会。
 
 选择 **备用 CDN 可用**，播放并展开事件记录。
 

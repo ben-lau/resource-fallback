@@ -7,6 +7,18 @@ outline: [2, 3]
 
 构建器适配器保留加载语义，页面 Coordinator 统一恢复决策；SW 在独立上下文处理受管子资源。
 
+<script setup>
+import OwnershipLab from '../.vitepress/theme/tide/OwnershipLab.vue'
+</script>
+
+## 谁负责恢复这次请求 {#ownership-lab}
+
+点选一种资源，看成功时的处理路径。同一所有者和逻辑键可以共享进行中的恢复会话，一次会话内仍可能尝试多个地址。
+
+<OwnershipLab />
+
+[查看实现的演进](../experience/evolution.md#ownership)，或[核对加载器收到的最终事件](../guide/recovery-lab.md#loader)。
+
 ## 核心架构总览
 
 ```mermaid

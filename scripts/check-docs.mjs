@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { resolve, relative, join, extname } from 'node:path';
+import { resolve, relative, join, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
@@ -42,7 +42,7 @@ function targetFile(pathname) {
   if (pathname === base.slice(0, -1)) pathname = base;
   if (!pathname.startsWith(base)) return undefined;
   const path = resolve(dist, decodeURIComponent(pathname.slice(base.length)));
-  if (path !== dist && !path.startsWith(dist + '/')) return undefined;
+  if (path !== dist && !path.startsWith(dist + sep)) return undefined;
   if (available.has(path)) return path;
   if (!extname(path) && available.has(path + '.html')) return path + '.html';
   const index = join(path, 'index.html');
@@ -51,7 +51,7 @@ function targetFile(pathname) {
 }
 
 for (const [path, page] of pages) {
-  const url = new URL(base + relative(dist, path), origin);
+  const url = new URL(base + relative(dist, path).split(sep).join('/'), origin);
   for (const href of page.links) {
     const destination = new URL(href, url);
     if (destination.origin !== origin) continue;

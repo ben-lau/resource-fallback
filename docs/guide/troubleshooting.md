@@ -77,6 +77,6 @@ Hybrid SW 的网络候选耗尽后仍可能命中 Cache API。检查 `rf:success
 | 仅源站可用       | 资源从页面源站的预期路径加载 | `rf:success.detail.url` 指向源站                            |
 | 所有地址都不可用 | 配置中的候选已经耗尽         | 收到 `rf:error`，确认页面显示预期的降级界面                 |
 
-可以在[首页的请求演练](../index.md#rf-trace-title)切换后三种场景，展开事件记录核对顺序。演练允许每个地址重试一次。主 CDN 连续失败两次、备用 CDN 首次请求成功时，`rf:success.detail.attempts` 为 `3`。
+可以在[事件回放](./recovery-lab.md#rf-trace-title)切换后三种场景，展开事件记录核对顺序。演练允许每个地址重试一次。主 CDN 连续失败两次、备用 CDN 首次请求成功时，`rf:success.detail.attempts` 为 `3`。
 
 分别验证入口脚本与懒加载 chunk。启用 Hybrid SW 的项目再选一个实际使用的图片或字体，分别用冷缓存和已有缓存验证。

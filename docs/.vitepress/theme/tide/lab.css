@@ -1,0 +1,617 @@
+.tide #pulse,
+.tide #setup {
+  padding: clamp(48px, 7svh, 110px) 0 60px;
+  scroll-margin-top: var(--head);
+}
+.tide .label-line,
+.tide .pulse-head,
+.tide .graph-head,
+.tide .graph-foot,
+.tide #adjust,
+.tide #adjust label,
+.tide #counts,
+.tide #jitter,
+.tide .row-times {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.tide .label-line,
+.tide .pulse-head,
+.tide .graph-foot {
+  justify-content: space-between;
+}
+.tide .pulse-head {
+  margin: 30px 0;
+}
+.tide h2 {
+  font-size: clamp(42px, 4.8vw, 80px);
+  font-weight: 720;
+  letter-spacing: -0.063em;
+  line-height: 1.18;
+}
+.tide h2 span {
+  color: var(--gold);
+}
+.tide .pulse-head p,
+.tide .theory,
+.tide .start-grid p {
+  color: var(--low);
+  margin-top: 14px;
+  font-size: clamp(14px, 1.12vw, 19px);
+  line-height: 1.8;
+}
+.tide #jitter {
+  font-size: 17px;
+  white-space: nowrap;
+  gap: 11px;
+}
+.tide #jitter code {
+  font: 13px var(--mono);
+  color: var(--low);
+}
+.tide #jitter b {
+  min-width: 1.6em;
+}
+.tide #jitter i {
+  background: #777e8b;
+  display: inline-flex;
+  padding: 4px;
+  width: 62px;
+  height: 34px;
+  border-radius: 24px;
+}
+.tide #jitter i:after {
+  content: '';
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.3s;
+}
+.tide #jitter[aria-checked='true'] i {
+  background: #2546fb;
+}
+.tide #jitter[aria-checked='true'] i:after {
+  transform: translateX(28px);
+}
+.tide .graph {
+  background: var(--deep);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0 24px;
+}
+.tide .graph-head,
+.tide .graph-foot {
+  min-height: 60px;
+  font-size: 14px;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.tide .graph-head {
+  border-bottom: 1px solid var(--line);
+}
+.tide .graph-head b,
+.tide .theory a,
+.tide .graph-foot strong,
+.tide .start-grid a {
+  color: var(--gold);
+}
+.tide .graph-head button.under,
+.tide #adjust a {
+  margin-left: auto;
+}
+.tide .graph-foot {
+  font-size: 13px;
+  color: var(--low);
+  border-top: 1px solid var(--line);
+  gap: 4px;
+}
+.tide .graph-foot strong {
+  font-size: 16px;
+}
+.tide .row-times {
+  font: 13px var(--mono);
+  gap: 10px;
+}
+.tide .row-times button {
+  font: inherit;
+  padding: 3px 0;
+}
+.tide .row-times button[aria-pressed='true'] {
+  color: var(--gold);
+  box-shadow: 0 2px 0 currentColor;
+}
+.tide #plot {
+  position: relative;
+  margin: 70px 27px 43px 38px;
+  height: clamp(245px, 32svh, 500px);
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+}
+.tide .rf-axis {
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  border-left: 1px dashed var(--line);
+  color: var(--gold);
+  white-space: nowrap;
+  font-size: 13px;
+}
+.tide .rf-axis b {
+  position: absolute;
+  top: -41px;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.tide .rf-axis:first-child {
+  color: var(--peach);
+}
+.tide .rf-axis:nth-child(3) {
+  color: var(--purple);
+}
+.tide .rf-axis:nth-child(4) {
+  color: var(--mint);
+}
+.tide .rf-axis small {
+  display: block;
+  color: var(--low);
+  font: 12px var(--mono);
+}
+.tide .rf-tick {
+  position: absolute;
+  font: 11px var(--mono);
+  bottom: -28px;
+  transform: translateX(-50%);
+  color: var(--low);
+}
+.tide .rf-row {
+  position: absolute;
+  height: 1px;
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--line) 47%, transparent);
+}
+.tide .rf-row small {
+  position: absolute;
+  left: -38px;
+  transform: translateY(-50%);
+  font: 11px var(--mono);
+  color: var(--low);
+}
+.tide .rf-row.selected {
+  background: var(--gold);
+  box-shadow: 0 0 0 4px #6380ff1c;
+  z-index: 1;
+}
+.tide .rf-row.selected small {
+  background: var(--deep);
+  color: var(--gold);
+  font-weight: bold;
+}
+.tide .rf-dot,
+.tide .rf-flight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--gold);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: left 0.45s cubic-bezier(0.24, 0.83, 0.19, 1);
+}
+.tide .rf-dot[data-step='0'] {
+  background: var(--peach);
+}
+.tide .rf-dot[data-step='2'] {
+  background: var(--purple);
+}
+.tide .rf-dot[data-step='3'] {
+  background: var(--mint);
+}
+.tide .rf-dot.highlight {
+  outline: 1px solid var(--gold);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px var(--deep);
+}
+.tide .rf-flight {
+  width: 8px;
+  height: 8px;
+  z-index: 3;
+  pointer-events: none;
+}
+.tide .probe {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  background: #537aff20;
+  border-inline: 1px solid #5277ff88;
+  pointer-events: none;
+  z-index: 2;
+}
+.tide .probe span {
+  position: absolute;
+  top: -20px;
+  background: var(--text);
+  color: var(--ink);
+  border-radius: 4px;
+  white-space: nowrap;
+  padding: 5px 8px;
+  font: 12px var(--mono);
+}
+.tide .scan {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  background: var(--gold);
+  box-shadow: -4px 0 14px var(--gold);
+  animation: rf-scan 2.3s linear forwards;
+}
+.tide #adjust {
+  margin-top: 26px;
+  gap: clamp(14px, 2.25vw, 54px);
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.tide #adjust .gold {
+  height: 44px;
+  padding: 0 20px;
+}
+.tide #adjust input {
+  accent-color: var(--gold);
+  width: clamp(120px, 12vw, 280px);
+  cursor: pointer;
+}
+.tide #adjust output {
+  min-width: 64px;
+  color: var(--gold);
+}
+.tide #counts {
+  gap: 4px;
+}
+.tide #counts button {
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+}
+.tide #counts button[aria-pressed='true'],
+.tide .bundlers button[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--ink);
+}
+.tide .theory {
+  font-size: 14px;
+  margin-top: 28px;
+}
+.tide .theory code {
+  font: 13px var(--mono);
+  color: var(--text);
+}
+.tide #setup {
+  border-top: 1px solid var(--line);
+}
+.tide .start-grid {
+  display: grid;
+  grid-template-columns: 42% 54%;
+  gap: 4%;
+  margin: 32px 0 56px;
+}
+.tide .start-grid h2 {
+  font-size: clamp(40px, 4.2vw, 72px);
+}
+.tide .start-grid label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 2.3;
+  cursor: pointer;
+}
+.tide .start-grid label code {
+  font: 13px var(--mono);
+  color: var(--low);
+}
+.tide .start-grid label input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--gold);
+}
+.tide .bundlers {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 35px;
+  margin: 26px 0 15px;
+}
+.tide .bundlers button {
+  padding: 9px 22px;
+  border-radius: 31px;
+  font-size: 15px;
+}
+.tide .start-grid .under {
+  margin-top: 24px;
+}
+.tide .snippet {
+  background: var(--deep);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-width: 0;
+  align-self: start;
+}
+.tide .snippet > div {
+  display: flex;
+  padding: 15px 22px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+  gap: 12px;
+}
+.tide .snippet button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.tide .snippet code {
+  font: 13px/1.8 var(--mono);
+  overflow-wrap: anywhere;
+}
+.tide .snippet pre {
+  overflow: auto;
+  padding: 16px 22px 24px;
+  color: var(--text);
+  font: 14px/1.65 var(--mono);
+}
+.tide .reading-paths {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--line);
+}
+.tide .reading-paths a {
+  padding: 25px 0 12px;
+  margin-right: 26px;
+  font-size: 14px;
+  color: var(--low);
+}
+.tide .reading-paths strong {
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  margin-bottom: 5px;
+}
+.tide .reading-paths a:hover strong {
+  color: var(--gold);
+}
+@media (max-width: 1020px) {
+  .tide .start-grid {
+    grid-template-columns: 40% 56%;
+  }
+  .tide #adjust {
+    gap: 14px;
+  }
+  .tide #adjust label {
+    gap: 6px;
+  }
+  .tide #adjust input {
+    width: 100px;
+  }
+  .tide #adjust a {
+    margin-left: 0;
+  }
+  .tide .reading-paths {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .tide #pulse,
+  .tide #setup {
+    padding: 35px 0 30px;
+  }
+  .tide .label-line > span {
+    font-size: 10px;
+    gap: 7px;
+  }
+  .tide .pulse-head {
+    position: relative;
+    margin: 20px 0;
+  }
+  .tide .pulse-head h2 {
+    font-size: clamp(24px, 6.7vw, 38px);
+  }
+  .tide .pulse-head p {
+    font-size: 13px;
+    margin-top: 12px;
+  }
+  .tide #jitter {
+    position: absolute;
+    top: 1px;
+    right: 0;
+    gap: 7px;
+    font-size: 12px;
+  }
+  .tide #jitter i {
+    width: 45px;
+    height: 26px;
+    padding: 3px;
+  }
+  .tide #jitter i:after {
+    width: 20px;
+    height: 20px;
+  }
+  .tide #jitter[aria-checked='true'] i:after {
+    transform: translateX(19px);
+  }
+  .tide #jitter b,
+  .tide #jitter span {
+    display: none;
+  }
+  .tide #jitter:before {
+    content: 'jitter';
+    font: 12px var(--mono);
+  }
+  .tide .graph {
+    padding: 0 12px;
+    border-radius: 12px;
+  }
+  .tide .graph-head {
+    gap: 5px 8px;
+    font-size: 13px;
+    padding: 12px 0;
+  }
+  .tide .graph-head button.under {
+    font-size: 12px;
+  }
+  .tide .row-times {
+    order: 2;
+    flex-basis: 100%;
+    font-size: 11px;
+    gap: 8px;
+  }
+  .tide #plot {
+    margin: 62px 10px 38px 23px;
+    height: clamp(234px, 32svh, 360px);
+  }
+  .tide .rf-row small {
+    font-size: 10px;
+    left: -24px;
+  }
+  .tide .rf-dot {
+    width: 4px;
+    height: 4px;
+  }
+  .tide .rf-tick {
+    font-size: 9px;
+  }
+  .tide .rf-tick:nth-of-type(even) {
+    display: none;
+  }
+  .tide .rf-axis {
+    font-size: 10px;
+  }
+  .tide .rf-axis small {
+    font-size: 10px;
+  }
+  .tide .rf-axis b {
+    top: -36px;
+  }
+  .tide .rf-axis small {
+    font-size: 0;
+  }
+  .tide .rf-axis small:before {
+    content: attr(data-time);
+    font-size: 9px;
+  }
+  .tide .rf-axis b span {
+    display: none;
+  }
+  .tide .rf-axis:first-child b:before {
+    content: '0';
+  }
+  .tide .graph-foot {
+    display: block;
+    font-size: 12px;
+    line-height: 1.6;
+    padding: 10px 0;
+  }
+  .tide .graph-foot span {
+    display: block;
+  }
+  .tide .graph-foot strong {
+    font-size: 13px;
+  }
+  .tide #adjust {
+    margin-top: 15px;
+    gap: 14px 22px;
+    font-size: 13px;
+  }
+  .tide #adjust .gold {
+    font-size: 14px;
+    height: 38px;
+  }
+  .tide #adjust label {
+    flex-basis: 100%;
+    gap: 12px;
+  }
+  .tide #adjust input {
+    flex: 1;
+    width: 90px;
+  }
+  .tide #adjust a {
+    font-size: 12px;
+    margin-left: auto;
+  }
+  .tide #counts button {
+    width: 25px;
+    height: 27px;
+  }
+  .tide .theory {
+    font-size: 13px;
+    margin-top: 15px;
+  }
+  .tide .start-grid {
+    display: block;
+    margin: 20px 0;
+  }
+  .tide .start-grid h2 {
+    font-size: 36px;
+  }
+  .tide .start-grid p,
+  .tide .start-grid label {
+    font-size: 14px;
+  }
+  .tide .snippet {
+    margin-top: 26px;
+  }
+  .tide .snippet > div,
+  .tide .snippet pre {
+    padding: 12px;
+  }
+  .tide .snippet code {
+    font-size: 12px;
+  }
+  .tide .reading-paths a {
+    margin-right: 12px;
+    font-size: 12px;
+  }
+  .tide .reading-paths strong {
+    font-size: 15px;
+    gap: 6px;
+  }
+}
+
+@keyframes rf-scan {
+  from {
+    left: 0;
+  }
+  to {
+    left: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .tide.english .pulse-head h2 {
+    font-size: 6.2vw;
+  }
+  .tide.english #jitter:before {
+    display: none;
+  }
+  .tide.english #counts {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tide .rf-dot {
+    transition: none;
+  }
+  .tide .scan {
+    animation: none;
+    display: none;
+  }
+}

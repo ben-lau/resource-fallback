@@ -49,7 +49,15 @@ export default withMermaid(
     themeConfig: {
       docVersion: metadata.version,
       logo: '/logo.svg',
-      socialLinks: [{ icon: 'github', link: 'https://github.com/ben-lau/resource-fallback' }],
+      socialLinks: [
+        {
+          icon: {
+            svg: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.45 11.45 0 0 0-3.62 22.31c.57.11.78-.24.78-.55v-2.14c-3.2.7-3.87-1.36-3.87-1.36-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.75 2.69 1.25 3.34.96.11-.74.4-1.25.73-1.54-2.55-.29-5.23-1.27-5.23-5.66 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.15 1.17a10.8 10.8 0 0 1 5.74 0c2.2-1.48 3.16-1.17 3.16-1.17.62 1.58.23 2.75.1 3.04.74.8 1.18 1.83 1.18 3.08 0 4.4-2.68 5.37-5.24 5.66.41.36.78 1.06.78 2.14v3.13c0 .31.2.66.79.55A11.45 11.45 0 0 0 12 .8Z"/></svg>',
+          },
+          ariaLabel: 'GitHub',
+          link: 'https://github.com/ben-lau/resource-fallback',
+        },
+      ],
       search: {
         provider: 'local',
         options: {
@@ -108,6 +116,8 @@ export default withMermaid(
           returnToTopLabel: '返回顶部',
           sidebarMenuLabel: '文档目录',
           darkModeSwitchLabel: '外观',
+          darkModeSwitchTitle: '切换到夜间模式',
+          lightModeSwitchTitle: '切换到日间模式',
           langMenuLabel: '切换语言',
         },
       },
@@ -147,6 +157,7 @@ function zhNav(): DefaultTheme.NavItem[] {
       text: '深入',
       items: [
         { text: '开发经验', link: '/experience/' },
+        { text: '版本演进', link: '/experience/evolution' },
         { text: '工作原理', link: '/design/architecture' },
         { text: 'SW 设计对比', link: '/design/sw-comparison' },
       ],
@@ -163,6 +174,7 @@ function enNav(): DefaultTheme.NavItem[] {
       text: 'Deep Dive',
       items: [
         { text: 'Dev Experience', link: '/en/experience/' },
+        { text: 'Evolution', link: '/en/experience/evolution' },
         { text: 'How it works', link: '/en/design/architecture' },
         { text: 'SW Design', link: '/en/design/sw-comparison' },
       ],
@@ -180,6 +192,7 @@ function zhSidebar() {
         text: '开发经验',
         items: [
           { text: '概述', link: '/experience/' },
+          { text: '版本演进', link: '/experience/evolution' },
           { text: '工程亮点', link: '/experience/highlights' },
           { text: '技术难点', link: '/experience/challenges' },
           { text: '开源方案对比', link: '/experience/comparison' },
@@ -210,6 +223,7 @@ function enSidebar() {
         text: 'Dev Experience',
         items: [
           { text: 'Overview', link: '/en/experience/' },
+          { text: 'Evolution', link: '/en/experience/evolution' },
           { text: 'Highlights', link: '/en/experience/highlights' },
           { text: 'Challenges', link: '/en/experience/challenges' },
           { text: 'OSS Comparison', link: '/en/experience/comparison' },
@@ -248,6 +262,7 @@ function guideSidebar(locale: 'zh' | 'en') {
       ['coverage', '覆盖范围与限制', 'Coverage and limits'],
       ['compatibility', '兼容性', 'Compatibility'],
       ['quick-start', '快速开始', 'Quick start'],
+      ['recovery-lab', '翻页故障实验', 'Page turn lab'],
     ]),
     group('构建工具集成', 'Build integrations', [
       ['vite', 'Vite', 'Vite'],

@@ -77,6 +77,6 @@ Hybrid SW checks the cache after exhausting network candidates. A hit sets `rf:s
 | Origin only                  | The page origin serves the asset at the expected path | `rf:success.detail.url` points to the origin                               |
 | All destinations unavailable | The configured candidates are exhausted               | `rf:error` fires and the expected degraded UI appears                      |
 
-Play the last three scenarios in the [homepage request replay](../index.md#rf-trace-title) and open the event log to see the order. The replay allows one retry per URL. When the primary CDN fails twice and the backup succeeds on its first request, `rf:success.detail.attempts` is `3`.
+Play the last three scenarios in the [event replay](./recovery-lab.md#rf-trace-title) and open the event log to see the order. The replay allows one retry per URL. When the primary CDN fails twice and the backup succeeds on its first request, `rf:success.detail.attempts` is `3`.
 
 Verify the entry script and a lazy-loaded chunk separately. For Hybrid SW, test an image or font used by the page with both a cold and a populated cache.

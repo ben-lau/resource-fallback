@@ -5,7 +5,9 @@ outline: [2, 3]
 
 # Quick Start
 
-Choose your build tool, set the asset prefix and fallback destinations, and test a CDN failure in a production build. Follow the [homepage replay](../index.md#rf-trace-title) first to see what to look for.
+Choose your build tool, set the asset prefix and fallback destinations, and test a CDN failure in a production build. Follow the [event replay](./recovery-lab.md#rf-trace-title) first to see what to look for.
+
+[Generate a configuration with the retry lab](../index.md#setup) to switch between Vite and Webpack, change the retry budget or enable the external runtime.
 
 ## Installation
 
@@ -88,7 +90,7 @@ Set `rules[].base` from the initial resource URLs. With a fixed `output.publicPa
 
 ### Read the request replay {#read-the-replay}
 
-The replay uses `https://cdn1.example.com/` as `rules[].base`, followed by `https://cdn2.example.com/` and `'/'` as fallback prefixes. With `retry.max: 1`, each URL gets one retry after its initial request fails.
+The [event replay](./recovery-lab.md#rf-trace-title) uses `https://cdn1.example.com/` as `rules[].base`, followed by `https://cdn2.example.com/` and `'/'` as fallback prefixes. With `retry.max: 1`, each URL gets one retry after its initial request fails.
 
 Select **Backup works**, play the trace, and open the event log.
 

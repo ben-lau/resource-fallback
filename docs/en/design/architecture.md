@@ -7,6 +7,18 @@ outline: [2, 3]
 
 Bundler adapters preserve loading semantics while the page Coordinator owns recovery decisions. SW handles managed subresources in its own context.
 
+<script setup>
+import OwnershipLab from '../../.vitepress/theme/tide/OwnershipLab.vue'
+</script>
+
+## Who owns the request? {#ownership-lab}
+
+Pick an asset to follow its success path. Requests with the same owner and logical key can share one in-flight recovery session. The session may still try several addresses.
+
+<OwnershipLab />
+
+[Follow the change history](../experience/evolution.md#ownership) or [inspect the two final link events](../guide/recovery-lab.md#loader).
+
 ## Architecture overview
 
 ```mermaid
