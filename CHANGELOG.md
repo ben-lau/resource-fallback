@@ -3,6 +3,32 @@
 All notable changes to this project will be documented in this file.
 Packages (`@resource-fallback/core`, `@resource-fallback/vite-plugin`, `@resource-fallback/webpack-plugin`) are released with the same version number.
 
+## [0.3.2](https://github.com/ben-lau/resource-fallback/compare/v0.3.1...v0.3.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **build:** fingerprint hybrid manifests from managed assets ([93b6225](https://github.com/ben-lau/resource-fallback/commit/93b62255e2a805d4f30df4041f15cfaa13f6a168))
+* **ci:** pin Playwright jobs to Ubuntu 24.04 ([1d48304](https://github.com/ben-lau/resource-fallback/commit/1d48304317d1cd7d24999ff2ed41beb87db578d2))
+* **circuit:** retain sharing after malformed storage ([20a1b2d](https://github.com/ben-lau/resource-fallback/commit/20a1b2d3dcceb39ef99b0cd375d3932a703259de))
+* **core:** avoid replaying script execution after timeouts ([474dea0](https://github.com/ben-lau/resource-fallback/commit/474dea06f064667c1c153c2ae868baf1dd960061))
+* **core:** isolate rule circuits and release recovery sessions ([54d3731](https://github.com/ben-lau/resource-fallback/commit/54d37313e8af72015526455d47fa142d1bb5b78e))
+* **core:** skip occupied candidates during recovery ([69a0933](https://github.com/ben-lau/resource-fallback/commit/69a0933839fce29a76d55b929d33ab0c467714f8))
+* **css:** settle native stylesheet loaders after recovery ([077954b](https://github.com/ben-lau/resource-fallback/commit/077954bb236c94564ca99707ddb1631cdaa0cba9))
+* **runtime:** honor declared asset and worker URL defaults ([495550e](https://github.com/ben-lau/resource-fallback/commit/495550ea38905f45f57d7d0a7eaad24bd2b3733d))
+* **runtime:** preserve native webpack loading outside recovery ([19f8a3e](https://github.com/ben-lau/resource-fallback/commit/19f8a3e8f06ed58d6f2b4ca80a11d04b5cf433a6))
+* **sw:** bound recovery and return usable fallback responses ([9f9d414](https://github.com/ben-lau/resource-fallback/commit/9f9d4148841cf9f66b772fa764e633926699955c))
+* **sw:** keep release and bypass state per client ([8ac4db7](https://github.com/ben-lau/resource-fallback/commit/8ac4db78ab07e92addd60a92bb7b92f0b9beb5a2))
+* **sw:** preserve legacy tabs during the first compatible update ([d0be8b0](https://github.com/ben-lau/resource-fallback/commit/d0be8b01e156bae2868ba2091821ce80b2189b45))
+* **vite:** preserve native imports and hash rewritten chunks ([71c539f](https://github.com/ben-lau/resource-fallback/commit/71c539fb120d3dddf7284f14dbd806536554eeda))
+* **vite:** support older esm targets and module mime failures ([aea4900](https://github.com/ben-lau/resource-fallback/commit/aea4900998c4ea118ee2f6fdcbeec2b923da5a6c))
+* **webpack:** retain native loader options and chunk registration ([379cef8](https://github.com/ben-lau/resource-fallback/commit/379cef8c19bb01b3de114a6b2d3ffa90591de44d))
+
+
+### Code Refactoring
+
+* **docs:** extract markdown rendering extensions ([5581951](https://github.com/ben-lau/resource-fallback/commit/55819510ab5b266e63ddb743e52b965e321b3e0d))
+
 ## [0.3.1](https://github.com/ben-lau/resource-fallback/compare/v0.3.0...v0.3.1) (2026-10-12)
 
 
