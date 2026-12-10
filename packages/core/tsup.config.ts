@@ -25,7 +25,6 @@ export default defineConfig([
     target: 'es2020',
     outDir: 'dist',
     outExtension: () => ({ js: '.iife.js' }),
-    globalName: '__RF__',
     sourcemap: false,
     minify: true,
     clean: false,
@@ -33,11 +32,8 @@ export default defineConfig([
     define: {
       __RF_VERSION__: JSON.stringify(pkg.version),
     },
-    // The IIFE returns the module-level exports of entry.ts. Because entry.ts
-    // mutates `window.__RF__` directly, we don't really care about the IIFE
-    // return value - but tsup still requires globalName to be set when format=iife.
-    footer: { js: '' },
-    banner: { js: '' },
+    // entry.ts owns window.__RF__. A top-level var with the same name would
+    // replace the public object and prevent dispose() from deleting it.
   },
   // 3) Service Worker runtime: separate bundle because SW has no window/document.
   {

@@ -49,6 +49,7 @@ export interface WebpackAdapterDeps {
   coordinator: RecoveryCoordinator;
   ownership: OwnershipRegistry;
   log: Logger;
+  canRecover?(url: string): boolean;
   chunkLoadingGlobals?: string[];
 }
 
@@ -226,6 +227,10 @@ export function installWebpackAdapter(deps: WebpackAdapterDeps): { dispose(): vo
       key?: string,
       chunkId?: string | number,
     ): void {
+      if (!active || deps.canRecover?.(url) === false) {
+        originalL(url, done, key, chunkId);
+        return;
+      }
       const logicalKey = webpackResourceKey(url, { key, chunkId });
       const admission = deps.ownership.admit('webpack', logicalKey);
       if (admission.kind === 'denied') {

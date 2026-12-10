@@ -382,7 +382,14 @@ function findRule(
   request: RecoveryRequest<unknown>,
 ): PreparedRule | undefined {
   if (request.ruleId) return config.rules.find((rule) => rule.id === request.ruleId);
-  return config.rules.find((rule) => request.initialUrl.startsWith(rule.base));
+  return matchRecoveryRule(config, request.initialUrl);
+}
+
+export function matchRecoveryRule(
+  config: PreparedRuntimeConfig,
+  url: string,
+): PreparedRule | undefined {
+  return config.rules.find((rule) => url.startsWith(rule.base));
 }
 
 function openHosts(rule: PreparedRule, circuit: CircuitRegistry): ReadonlySet<string> {

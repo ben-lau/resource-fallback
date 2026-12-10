@@ -1,8 +1,28 @@
 import { describe, expect, it } from 'vitest';
+import { JSDOM } from 'jsdom';
 
-import { buildInjectedTags, defineConfig } from '../packages/core/src/index';
+import { buildInjectedTags, defineConfig, getRuntimeCode } from '../packages/core/src/index';
 
 describe('buildInjectedTags', () => {
+  it('allows the injected runtime to dispose and install again', () => {
+    const dom = new JSDOM(`<script>${getRuntimeCode()}</script>`, {
+      runScripts: 'dangerously',
+      url: 'https://app.example.com/',
+    });
+    const config = { rules: [{ base: 'https://cdn.example.com/', urls: ['/'] }] };
+    try {
+      const runtime = dom.window.__RF__;
+      expect(runtime.version).toMatch(/^\d+\./);
+      runtime.install(config);
+      runtime.dispose();
+      expect(dom.window.__RF__).toBeUndefined();
+      runtime.install(config);
+      expect(dom.window.__RF__.installed).toBe(true);
+    } finally {
+      dom.window.close();
+    }
+  });
+
   it('emits preconnect for each unique fallback host', () => {
     const tags = buildInjectedTags(
       defineConfig({

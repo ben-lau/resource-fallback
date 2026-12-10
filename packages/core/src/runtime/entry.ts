@@ -1,6 +1,7 @@
 import { compileRuntimeConfig, type PreparedRuntimeConfig } from '../internal/config';
 import {
   createRecoveryCoordinator,
+  matchRecoveryRule,
   type RecoveryCoordinator,
   type RecoveryRequest,
 } from '../internal/coordinator';
@@ -27,6 +28,7 @@ interface InstallOptions extends RuntimeConfig {
  * 加载语义接入同一个 coordinator，避免在插件里复制另一套回退状态机。
  */
 type RuntimeBridge = Pick<RecoveryCoordinator, 'cancelOwner'> & {
+  canRecover(url: string): boolean;
   recover<T>(request: RecoveryRequest<T>): Promise<T>;
 };
 
@@ -79,10 +81,6 @@ export function install(config: InstallOptions): void {
     return;
   }
 
-  // 编译必须发生在任何适配器接线之前。配置错误时保留可重试的 stub，
-  // 不让页面得到一个只安装了一半的运行时。
-  const prepared = compileRuntimeConfig(config);
-
   if (isDisabled(config)) {
     // Kill switch 激活——保留全局 stub 但不接线任何逻辑
     let disposed = false;
@@ -96,6 +94,8 @@ export function install(config: InstallOptions): void {
     return;
   }
 
+  // Validate before wiring adapters so a failed install leaves a retryable stub.
+  const prepared = compileRuntimeConfig(config);
   const log = createLogger(config.debug);
   const bus = createHookBus(config.hooks, log);
   const ownership = createOwnershipRegistry();
@@ -109,6 +109,7 @@ export function install(config: InstallOptions): void {
     circuit,
   });
   const internal: RuntimeBridge = {
+    canRecover: (url) => !!matchRecoveryRule(prepared, url),
     recover: (request) => coordinator.recover(request),
     cancelOwner: (owner) => coordinator.cancelOwner(owner),
   };
@@ -128,6 +129,7 @@ export function install(config: InstallOptions): void {
       coordinator,
       ownership,
       log,
+      canRecover: internal.canRecover,
       chunkLoadingGlobals: config.webpackChunkLoadingGlobals,
     });
     controls.push(webpackCtl);
