@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 Packages (`@resource-fallback/core`, `@resource-fallback/vite-plugin`, `@resource-fallback/webpack-plugin`) are released with the same version number.
 
+## [0.3.3](https://github.com/ben-lau/resource-fallback/compare/v0.3.2...v0.3.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **sw:** finish failed upgrade handshakes promptly ([e44af89](https://github.com/ben-lau/resource-fallback/commit/e44af8976740a94aea77d171a113e7603104c942))
+* **sw:** negotiate upgrades over a message port ([781c933](https://github.com/ben-lau/resource-fallback/commit/781c933e8a3d638059a4821f61d03b18864566df))
+
 ## [0.3.2](https://github.com/ben-lau/resource-fallback/compare/v0.3.1...v0.3.2) (2026-12-09)
 
 
