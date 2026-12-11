@@ -35,6 +35,7 @@ export interface RecoveryRequest<T> {
   readonly logicalKey: string;
   readonly initialUrl: string;
   readonly ruleId?: string;
+  readonly initialCandidateIndex?: number;
   readonly initialFailure?: AttemptFailure;
   readonly mapFailure?: (failure: AttemptFailure) => unknown;
   readonly transport: RecoveryTransport<T>;
@@ -217,7 +218,7 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
       return;
     }
 
-    state = createRecoveryState(rule, request.initialUrl);
+    state = createRecoveryState(rule, request.initialUrl, request.initialCandidateIndex);
     sessionTimer = setTimeout(() => finishReject({ kind: 'timeout' }, true), deps.sessionTimeoutMs);
     void start(rule);
   };

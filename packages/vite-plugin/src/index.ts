@@ -1,6 +1,5 @@
-import type { HtmlTagDescriptor, Plugin, UserConfig } from 'vite';
-import { posix, join } from 'node:path';
-import { readFile, writeFile } from 'node:fs/promises';
+import type { HtmlTagDescriptor, Plugin } from 'vite';
+import { posix } from 'node:path';
 import { init, parse } from 'es-module-lexer';
 import MagicString from 'magic-string';
 
@@ -29,7 +28,7 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
     throw rfError('`rules` must be a non-empty array');
   }
 
-  let shouldRewriteUrls = true;
+  let shouldRewriteUrls = false;
   let base = '/';
   let serviceWorkerManifest: ResourceFallbackManifest | undefined;
   const lexerReady = init;
@@ -39,20 +38,16 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
   return {
     name: PLUGIN_NAME,
 
-    apply(_userConfig, env) {
-      return options.enableDev ? true : env.command === 'build';
-    },
-
-    config(userConfig): UserConfig {
-      base = typeof userConfig?.base === 'string' ? userConfig.base : '/';
-      return {};
+    apply(userConfig, env) {
+      if (env.command === 'serve') return options.enableDev === true;
+      return !userConfig.build?.ssr && !userConfig.build?.lib;
     },
 
     configResolved(resolvedConfig) {
       base = resolvedConfig.base;
-      shouldRewriteUrls = options.rules.some(
-        (r) => ensureTrailingSlash(base) === ensureTrailingSlash(r.base),
-      );
+      shouldRewriteUrls =
+        !resolvedConfig.build.ssr &&
+        options.rules.some((r) => ensureTrailingSlash(base) === ensureTrailingSlash(r.base));
     },
 
     generateBundle(_outputOptions, bundle) {
@@ -77,47 +72,34 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
       });
     },
 
-    async writeBundle(options, bundle) {
-      if (!shouldRewriteUrls) return;
+    renderChunk: {
+      order: 'post',
+      async handler(code, chunk, output) {
+        if (!shouldRewriteUrls || output.format !== 'es' || !chunk.dynamicImports.length) return;
+        if (this.environment && this.environment.config.consumer !== 'client') return;
 
-      await lexerReady;
-
-      const outDir = options.dir;
-      if (!outDir) return;
-
-      for (const chunk of Object.values(bundle)) {
-        if (chunk.type !== 'chunk') continue;
-        if (!chunk.dynamicImports || chunk.dynamicImports.length === 0) continue;
-
+        await lexerReady;
         const dynamicChunks = new Set(chunk.dynamicImports);
         const chunkDir = posix.dirname(chunk.fileName);
-        const filePath = join(outDir, chunk.fileName);
-        const code = await readFile(filePath, 'utf8');
-
         const [imports] = parse(code);
-        const s = new MagicString(code);
-        let modified = false;
-
+        const source = new MagicString(code);
         for (const imp of imports) {
-          // imp.d === -1 → static import; imp.d >= 0 → dynamic import (position of `import` keyword)
-          if (imp.d < 0) continue;
+          if (imp.d < 0 || !imp.n || !/^\.\.?\//.test(imp.n)) continue;
+          const fileName = posix.normalize(posix.join(chunkDir, imp.n));
+          if (!dynamicChunks.has(fileName)) continue;
 
-          // imp.n is the specifier string (e.g. "./About-xxx.js"), undefined for non-literal
-          if (!imp.n) continue;
-
-          const resolved = posix.normalize(posix.join(chunkDir, imp.n));
-          if (!dynamicChunks.has(resolved)) continue;
-
-          // imp.ss = statement start (position of `import` keyword)
-          // imp.se = statement end (position after closing `)`)
-          s.overwrite(imp.ss, imp.se, `window.__RF__.load(${JSON.stringify(resolved)})`);
-          modified = true;
+          // Keep the import visible to Vite's preload analysis and callable without RF.
+          const specifier = JSON.stringify(imp.n);
+          const builtUrl = JSON.stringify(joinAssetPrefix(base, fileName));
+          source.appendLeft(
+            imp.ss,
+            `((load) => globalThis.__RF__?.loadImport?.(new URL(${specifier}, import.meta.url).href, load, ${builtUrl}) ?? load())(() => `,
+          );
+          source.appendLeft(imp.se, ')');
         }
-
-        if (modified) {
-          await writeFile(filePath, s.toString());
-        }
-      }
+        if (!source.hasChanged()) return;
+        return { code: source.toString(), map: source.generateMap({ hires: true }) };
+      },
     },
 
     transformIndexHtml: {

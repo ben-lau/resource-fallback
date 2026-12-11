@@ -30,7 +30,7 @@ Zero-mental-overhead frontend resource fallback solution. Provides runtime **ret
 ```mermaid
 graph TB
   subgraph build["Build Time (Node)"]
-    VP["Vite Plugin<br/><small>writeBundle dynamic import rewrite<br/>transformIndexHtml HTML injection</small>"]
+    VP["Vite Plugin<br/><small>renderChunk dynamic import rewrite<br/>transformIndexHtml HTML injection</small>"]
     WP["Webpack Plugin<br/><small>RuntimeModule<br/>HtmlWebpackPlugin</small>"]
     CORE["@resource-fallback/core<br/><small>buildInjectedTags() → &lt;script&gt; IIFE<br/>serialiseConfig() → JSON config</small>"]
     VP --> CORE
@@ -44,7 +44,7 @@ graph TB
 
     subgraph adapters["Adapter Layer"]
       OBS["Observer<br/><small>&lt;script&gt; / &lt;link&gt; error listening</small>"]
-      VA["Vite Adapter<br/><small>__RF__.load / __RF__.url</small>"]
+      VA["Vite Adapter<br/><small>__RF__.loadImport</small>"]
       WA["Webpack Adapter<br/><small>__webpack_require__.l wrapping</small>"]
       SA["SystemJS Adapter<br/><small>instantiate hook</small>"]
       SWA["SW Adapter<br/><small>register / postMessage bridge</small>"]

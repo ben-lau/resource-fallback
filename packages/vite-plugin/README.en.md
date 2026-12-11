@@ -48,30 +48,15 @@ The plugin first reads Vite's final resolved `base` in `configResolved`, then co
 - If the normalized Vite `base` matches at least one rule `base`, later URL rewriting stays enabled
 - If it does not match, `writeBundle` skips the dynamic import rewrite so a non-CDN build is not rewritten into external URLs
 
-### 2. `generateBundle`: optionally emit Service Worker assets
+### 2. Attach recovery while rendering chunks
 
-If `serviceWorker` is enabled, `generateBundle` optionally emits:
+\`renderChunk\` wraps literal dynamic imports of emitted chunks in browser ES output. Vite can still see the native import when generating preload dependencies, and the transformation is included in the chunk hash and source map.
 
-- `rf-sw.js`
-- `manifest.json`
+The initial attempt uses the URL resolved by the bundler. Recovery selects a rule using the built asset URL, so multiple rules can coexist. The native import continues to work when recovery is disabled or the runtime is unavailable. SSR and library builds keep their own import behavior.
 
-### 3. `writeBundle`: parse literal dynamic imports and replace them with `window.__RF__.load(filename)`
+### 3. Emit optional Service Worker assets
 
-`writeBundle` uses `es-module-lexer` to parse dynamic imports inside chunks, then rewrites only literal imports that satisfy all of the following:
-
-1. the import specifier is a literal string
-2. the resolved filename exists in `chunk.dynamicImports`
-3. the build has already passed the normalized base gate
-
-Matching imports are replaced with `window.__RF__.load(filename)`, for example:
-
-```js
-// Original code
-const mod = await import('./Lazy.vue');
-
-// After build
-const mod = await window.__RF__.load('assets/Lazy-abc.js');
-```
+When \`serviceWorker\` is enabled, \`generateBundle\` emits \`rf-sw.js\` and \`manifest.json\`.
 
 ### 4. `transformIndexHtml`: inject runtime and preconnect tags
 

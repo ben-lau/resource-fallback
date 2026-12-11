@@ -1,4 +1,8 @@
-import type { RecoveryCoordinator, RecoveryTransport } from '../internal/coordinator';
+import {
+  matchRecoveryRule,
+  type RecoveryCoordinator,
+  type RecoveryTransport,
+} from '../internal/coordinator';
 import type { PreparedRuntimeConfig } from '../internal/config';
 import type { OwnershipRegistry } from '../internal/ownership';
 import { urlResourceKey } from '../internal/resource-identity';
@@ -15,6 +19,7 @@ export interface ViteAdapterDeps {
 }
 
 export type ImportModule = (url: string) => Promise<unknown>;
+type NativeImport = () => Promise<unknown>;
 
 interface VitePreloadErrorEvent extends Event {
   payload?: unknown;
@@ -27,7 +32,10 @@ export function setViteImportModule(fn: ImportModule | null): void {
   importModule = fn || ((url) => import(/* @vite-ignore */ /* webpackIgnore: true */ url));
 }
 
-export function createViteTransport(importer: ImportModule): RecoveryTransport<unknown> {
+export function createViteTransport(
+  importer: ImportModule,
+  nativeImport?: NativeImport,
+): RecoveryTransport<unknown> {
   return {
     async attempt(input, signal) {
       if (signal.aborted) return { ok: false, failure: { kind: 'aborted' } };
@@ -35,7 +43,10 @@ export function createViteTransport(importer: ImportModule): RecoveryTransport<u
       const importUrl =
         input.attempt > 1 ? appendRetryParam(input.url, input.attempt - 1) : input.url;
       try {
-        return { ok: true, value: await importer(importUrl) };
+        const value = await (input.totalAttempts === 1 && nativeImport
+          ? nativeImport()
+          : importer(importUrl));
+        return { ok: true, value };
       } catch (error) {
         return { ok: false, failure: { kind: 'load-error', error } };
       }
@@ -44,21 +55,27 @@ export function createViteTransport(importer: ImportModule): RecoveryTransport<u
 }
 
 /**
- * Vite 产物将动态 import 改写为 window.__RF__.load(filename)。
- * 这里仅连接全局函数、原生 importer 和 RecoveryCoordinator。
+ * Preserve Vite's emitted import for the initial request. The build URL identifies
+ * the intended rule even when the importing chunk itself loaded from a mirror.
  */
 export function installViteAdapter(deps: ViteAdapterDeps): { dispose(): void } {
   if (typeof window === 'undefined') return { dispose() {} };
 
   const target = deps.target;
   const installedUrl = (filename: string) => deps.resolveUrl(filename);
-  const transport = createViteTransport((url) => importModule(url));
-  const installedLoad = (filename: string): Promise<unknown> => {
-    const initialUrl = deps.resolveUrl(filename);
+  const importer: ImportModule = (url) => importModule(url);
+  const transport = createViteTransport(importer);
+  const load = (
+    initialUrl: string,
+    nativeImport: NativeImport,
+    recoveryTransport: RecoveryTransport<unknown>,
+    ruleId: string,
+    initialCandidateIndex?: number,
+  ): Promise<unknown> => {
     const logicalKey = urlResourceKey(initialUrl);
     const admission = deps.ownership.admit('vite', logicalKey);
 
-    if (admission.kind === 'denied') return importModule(initialUrl);
+    if (admission.kind === 'denied') return nativeImport();
 
     let recovery: Promise<unknown>;
     try {
@@ -66,8 +83,10 @@ export function installViteAdapter(deps: ViteAdapterDeps): { dispose(): void } {
         owner: 'vite',
         logicalKey,
         initialUrl,
+        ruleId,
+        initialCandidateIndex,
         mapFailure: unwrapFailure,
-        transport,
+        transport: recoveryTransport,
       });
     } catch (error) {
       if (admission.kind === 'acquired') admission.lease.release();
@@ -84,9 +103,28 @@ export function installViteAdapter(deps: ViteAdapterDeps): { dispose(): void } {
 
     return recovery;
   };
+  const installedLoad = (filename: string): Promise<unknown> => {
+    const initialUrl = deps.resolveUrl(filename);
+    const nativeImport = () => importer(initialUrl);
+    const rule = matchRecoveryRule(deps.config, initialUrl);
+    return rule ? load(initialUrl, nativeImport, transport, rule.id) : nativeImport();
+  };
+  const installedLoadImport = (url: string, nativeImport: NativeImport, builtUrl: string) => {
+    const rule = matchRecoveryRule(deps.config, builtUrl);
+    if (!rule) return nativeImport();
+    const recoveryTransport = createViteTransport(importer, nativeImport);
+    if (isSameUrl(builtUrl, url)) return load(builtUrl, nativeImport, recoveryTransport, rule.id);
+
+    const suffix = builtUrl.slice(rule.base.length);
+    const candidates = rule.urls.map((prefix) => prefix + suffix);
+    const index = candidates.findIndex((candidate) => isSameUrl(candidate, url));
+    if (index === -1) return nativeImport();
+    return load(candidates[index], nativeImport, recoveryTransport, rule.id, index);
+  };
 
   target.url = installedUrl;
   target.load = installedLoad;
+  target.loadImport = installedLoadImport;
 
   const onPreloadError = (event: Event) => {
     const reason = (event as VitePreloadErrorEvent).payload;
@@ -109,8 +147,17 @@ export function installViteAdapter(deps: ViteAdapterDeps): { dispose(): void } {
       deps.coordinator.cancelOwner('vite');
       if (target.url === installedUrl) delete target.url;
       if (target.load === installedLoad) delete target.load;
+      if (target.loadImport === installedLoadImport) delete target.loadImport;
     },
   };
+}
+
+function isSameUrl(value: string, absoluteUrl: string): boolean {
+  try {
+    return new URL(value, document.baseURI).href === absoluteUrl;
+  } catch {
+    return false;
+  }
 }
 
 function matchesPreparedRule(config: PreparedRuntimeConfig, url: string): boolean {

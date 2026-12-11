@@ -100,6 +100,19 @@ describe('recovery engine', () => {
     });
   });
 
+  it('does not mistake a root-relative primary URL for the final fallback', () => {
+    const candidateRule = rule({
+      base: '/app/',
+      urls: ['https://mirror.test/', '/'],
+      retry: { max: 0, baseDelay: 0, maxDelay: 0, jitter: false },
+    });
+    const initial = createRecoveryState(candidateRule, '/app/assets/index.js');
+
+    expect(
+      transitionAfterFailure(beginAttempt(initial), failure(), new Set(), candidateRule).action,
+    ).toMatchObject({ kind: 'fallback', url: 'https://mirror.test/assets/index.js' });
+  });
+
   it('does not count an initial success as recovered behavior', () => {
     const result = transitionAfterSuccess(
       stateWithAttempts(createRecoveryState(rule(), 'https://a.test/x.js')),

@@ -1,0 +1,73 @@
+// @vitest-environment node
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import resourceFallback from './index';
+
+const base = 'https://primary.example.com/';
+const rules = [{ base, urls: ['https://mirror.example.com/'] }];
+let root: string;
+
+beforeAll(async () => {
+  root = await realpath(await mkdtemp(join(tmpdir(), 'resource-fallback-vite-')));
+  await mkdir(join(root, 'src'));
+  await writeFile(join(root, 'index.html'), '<script type="module" src="/src/main.js"></script>');
+  await writeFile(
+    join(root, 'src/main.js'),
+    'export const lazy = () => import("./lazy.js"); window.lazy = lazy;',
+  );
+  await writeFile(join(root, 'src/lazy.js'), 'export const loaded = true;');
+});
+
+afterAll(async () => {
+  if (root) await rm(root, { recursive: true, force: true });
+});
+
+describe('Vite production build', () => {
+  it('keeps the native import and hashes the transformed entry with a composed source map', async () => {
+    async function getEntry(withFallback: boolean) {
+      const bundle = await build({
+        root,
+        configFile: false,
+        logLevel: 'silent',
+        base,
+        build: { sourcemap: true, write: false },
+        plugins: withFallback ? [resourceFallback({ rules })] : [],
+      });
+      if (!('output' in bundle)) throw new Error('expected a single build output');
+      return bundle.output.find((chunk) => chunk.type === 'chunk' && chunk.isEntry)!;
+    }
+
+    const native = await getEntry(false);
+    const wrapped = await getEntry(true);
+    if (native.type !== 'chunk' || wrapped.type !== 'chunk')
+      throw new Error('expected entry chunks');
+    expect(wrapped.code).toContain('loadImport');
+    expect(wrapped.code).toMatch(/import\(["']\.\/lazy-[^"']+\.js["']\)/);
+    expect(wrapped.fileName).not.toBe(native.fileName);
+    expect(wrapped.map?.mappings).not.toBe(native.map?.mappings);
+    expect(wrapped.map?.sources).toEqual(native.map?.sources);
+  });
+
+  it('preserves native dynamic imports in an SSR build', async () => {
+    await writeFile(join(root, 'src/server.js'), 'export const lazy = () => import("./lazy.js");');
+    const outDir = join(root, 'server');
+    await build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      base,
+      build: {
+        ssr: 'src/server.js',
+        outDir,
+        rollupOptions: { output: { entryFileNames: 'server.mjs' } },
+      },
+      plugins: [resourceFallback({ rules })],
+    });
+    const server = await readFile(join(outDir, 'server.mjs'), 'utf8');
+    expect(server).toContain('import(');
+    expect(server).not.toContain('__RF__');
+  });
+});

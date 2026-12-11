@@ -24,7 +24,12 @@ assert.ok(runtime.includes('__RF__'));
 
 const base = 'http://primary.example.invalid/';
 const origin = 'http://consumer.example.test/';
-const options = { rules: [{ base, urls: ['/'], retry: { max: 0 } }] };
+const options = {
+  rules: [
+    { base, urls: ['/'], retry: { max: 0 } },
+    { base: 'http://independent-assets.example.invalid/widgets/', urls: ['/widgets/'] },
+  ],
+};
 const html = `<!doctype html>
 <html>
   <head><meta charset="utf-8"><title>Release consumer</title></head>
@@ -74,31 +79,46 @@ if (bundler === 'vite') {
 
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage();
-  page.setDefaultTimeout(15_000);
-  const primaryRequests = [];
-  const servedScripts = new Set();
-  await page.route(`${base}**`, (route) => {
-    primaryRequests.push(new URL(route.request().url()).pathname);
-    return route.abort('failed');
-  });
-  await page.route(`${origin}**`, async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path !== '/' && !path.endsWith('.js')) return route.fulfill({ status: 404 });
-    await route.fulfill({ path: join('dist', path === '/' ? 'index.html' : path) });
-    if (path.endsWith('.js')) servedScripts.add(path);
-  });
-  await page.goto(origin);
-  await page.getByText('Entry loaded', { exact: true }).waitFor();
-  await page.locator('#load').click();
-  await page.getByText('Lazy chunk loaded', { exact: true }).waitFor();
+  for (const scenario of ['entry-failure', 'lazy-failure', 'disabled', 'disposed']) {
+    const page = await browser.newPage();
+    try {
+      page.setDefaultTimeout(15_000);
+      let failPrimary = scenario === 'entry-failure';
+      const failed = new Set();
+      const recovered = new Set();
+      await page.route(`${base}**`, async (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (failPrimary) {
+          failed.add(pathname);
+          return route.abort('failed');
+        }
+        await route.fulfill({
+          path: join('dist', pathname),
+          headers: { 'access-control-allow-origin': '*' },
+        });
+      });
+      await page.route(`${origin}**`, async (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname !== '/' && !pathname.endsWith('.js')) return route.fulfill({ status: 404 });
+        await route.fulfill({ path: join('dist', pathname === '/' ? 'index.html' : pathname) });
+        if (failed.has(pathname)) recovered.add(pathname);
+      });
 
-  const recoveredScripts = primaryRequests.filter((path) => servedScripts.has(path));
-  assert.ok(
-    new Set(recoveredScripts).size >= 2,
-    'The entry and lazy chunk must both recover from the CDN failure',
-  );
-  console.log('Recovered entry and lazy chunk from the origin:', recoveredScripts);
+      await page.goto(scenario === 'disabled' ? `${origin}?__rf=off` : origin);
+      await page.getByText('Entry loaded', { exact: true }).waitFor();
+      if (scenario === 'disposed') await page.evaluate(() => window.__RF__.dispose());
+      if (scenario === 'lazy-failure') failPrimary = true;
+      await page.locator('#load').click();
+      await page.getByText('Lazy chunk loaded', { exact: true }).waitFor();
+
+      if (scenario.endsWith('failure'))
+        assert.ok(recovered.size > 0, `${scenario} must switch to the origin`);
+      else assert.equal(failed.size, 0);
+      console.log(`Verified ${scenario}`);
+    } finally {
+      await page.close();
+    }
+  }
 } finally {
   await browser.close();
 }

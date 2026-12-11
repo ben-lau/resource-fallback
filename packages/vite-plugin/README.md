@@ -48,30 +48,15 @@ export default defineConfig({
 - 如果规范化后的 Vite `base` 至少命中一条 rule `base`，后续才继续启用 URL 改写
 - 如果没有命中，`writeBundle` 会跳过动态 import 改写，避免把非 CDN 构建误写成外域地址
 
-### 2. `generateBundle`：按需发出 Service Worker 资源
+### 2. 在渲染阶段接入动态导入
 
-如果开启了 `serviceWorker`，插件会在 `generateBundle` 阶段按需发出：
+插件在 \`renderChunk\` 中识别浏览器 ES 构建内指向已输出 chunk 的字面量动态导入。它保留原生 \`import()\`，让 Vite 继续生成预加载依赖，并把改写纳入文件哈希和 sourcemap 的生成流程。
 
-- `rf-sw.js`
-- `manifest.json`
+首轮沿用构建器解析出的地址。恢复根据该构建的资源 URL 选规则，多个规则可以共存。关停或缺少运行时时，导入仍由原生加载器执行。SSR 和库构建沿用自己的动态导入。
 
-### 3. `writeBundle`：解析字面量动态 import，并替换为 `window.__RF__.load(filename)`
+### 3. 按需生成 Service Worker 资源
 
-`writeBundle` 会先用 `es-module-lexer` 解析 chunk 里的动态 import，再只改写满足以下条件的字面量导入：
-
-1. 该 import 是字面量字符串
-2. 解析出的文件名对应 `chunk.dynamicImports` 里的条目
-3. 当前构建已经通过规范化 base 门禁
-
-匹配到的 `import()` 会被替换成 `window.__RF__.load(filename)`，例如：
-
-```js
-// 原始代码
-const mod = await import('./Lazy.vue');
-
-// 构建后
-const mod = await window.__RF__.load('assets/Lazy-abc.js');
-```
+开启 \`serviceWorker\` 时，\`generateBundle\` 发出 \`rf-sw.js\` 和 \`manifest.json\`。
 
 ### 4. `transformIndexHtml`：注入运行时与 preconnect 标签
 
@@ -80,7 +65,7 @@ const mod = await window.__RF__.load('assets/Lazy-abc.js');
 - `<link rel="preconnect">` 标签
 - 内联运行时 IIFE 和 `install(config)` 调用的 `<script>`
 
-### **RF**.url 行为
+### 手动调用 \`**RF**.url(filename)\`
 
 `__RF__.url(filename)` 只会把文件名和第一条编译后的 rule base 拼接起来，它不会查看熔断状态，也不会在运行时跳过 host。
 

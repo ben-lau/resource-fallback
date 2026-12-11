@@ -22,12 +22,16 @@ export type {
 
 const DEFAULT_RANDOM: RandomSource = () => 0.5;
 
-export function createRecoveryState(rule: PreparedRule, initialUrl: string): RecoveryState {
+export function createRecoveryState(
+  rule: PreparedRule,
+  initialUrl: string,
+  initialCandidateIndex = findCandidateIndex(rule, initialUrl),
+): RecoveryState {
   return {
     initialUrl,
     currentUrl: initialUrl,
     ruleId: rule.id,
-    candidateIndex: findCandidateIndex(rule, initialUrl),
+    candidateIndex: initialCandidateIndex,
     attemptOnUrl: 0,
     totalAttempts: 0,
     phase: 'initial',
@@ -112,6 +116,7 @@ function terminal(state: RecoveryState, action: RecoveryAction): RecoveryTransit
 }
 
 function findCandidateIndex(rule: PreparedRule, url: string): number {
+  if (url.startsWith(rule.base)) return rule.urls.indexOf(rule.base);
   let match = -1;
   let matchLength = -1;
   for (let i = 0; i < rule.urls.length; i++) {
