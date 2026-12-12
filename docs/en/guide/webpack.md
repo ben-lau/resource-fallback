@@ -102,37 +102,9 @@ Retry/fallback `<script>` elements get a `data-webpack` attribute (chunk loading
 - **Observer** — entry scripts (no `data-webpack`), CSS chunks, other external `<script>`
   :::
 
-#### CSS chunk promise handling
+#### CSS chunk promises
 
-`mini-css-extract-plugin` and webpack `experiments.css` register non-`j` loaders on `__webpack_require__.f` (e.g. `miniCss`, `css`). When an async chunk includes a separate `.css` chunk, `__webpack_require__.e(chunkId)` runs `Promise.all` over JS and CSS loader promises.
-
-If CSS `<link>` load fails, webpack's generated `onerror` **rejects with `ChunkLoadError`** (`code: 'CSS_CHUNK_LOAD_FAILED'`) or an error whose `request` points at a `.css` URL. The RuntimeModule does exactly one thing here: swallow that recognized CSS rejection so `Promise.all` does not fail early. The actual `<link>` replacement still belongs to Observer. In other words, the webpack hook prevents premature failure, while Observer creates and owns the replacement CSS node.
-
-The injected `RuntimeModule` wraps every non-`j` loader on `__webpack_require__.f`:
-
-```js
-// Simplified injected logic
-for (const fk of Object.keys(__webpack_require__.f)) {
-  if (fk === 'j') continue;
-  const origFn = __webpack_require__.f[fk];
-  __webpack_require__.f[fk] = function (chunkId, promises) {
-    const before = promises.length;
-    origFn(chunkId, promises);
-    for (let pi = before; pi < promises.length; pi++) {
-      promises[pi] = promises[pi].catch((err) => {
-        const isCss =
-          err?.code === 'CSS_CHUNK_LOAD_FAILED' ||
-          (err?.request && /\.css([?#]|$)/.test(err.request));
-        if (!isCss) throw err;
-        // The Observer owns the CSS link replacement. Swallow the original
-        // rejection so Promise.all does not fail before that replacement.
-      });
-    }
-  };
-}
-```
-
-CSS entity loading still relies on Observer for `<link>` replacement — same ownership split as async JS scripts.
+Observer recovers the stylesheet in its original document position. The original link's load or error handler runs when recovery settles, so webpack's native CSS promise reflects whether the styles are ready.
 
 #### Layer 2: Observer
 

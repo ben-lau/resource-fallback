@@ -73,14 +73,9 @@ export default defineConfig({
 
 `__RF__.load(filename)` 会先解析初始 URL，然后把 retry / fallback / deadline / cancellation 都交给共享的 Coordinator 处理。它还会使用规范化后的 URL key，这样同一 owner 的并发加载可以共享同一个 recovery Promise。
 
-### vite:preloadError 处理
+### 异步样式
 
-运行时还监听 Vite 的 `vite:preloadError` 事件。当 modulepreload 失败时：
-
-- 读取 `event.payload`
-- 提取出的 URL 若匹配已配置的 rule，就调用 `event.preventDefault()`
-- 不会直接更新熔断器状态、发出恢复事件，也不会自己选择 fallback URL
-- CSS `<link>` 失败仍然由 Observer 负责
+对于命中规则的样式表，Observer 让 Vite 原有的预加载等待替换结果。替换样式就绪时通知加载成功，候选耗尽时通知失败。Vite 可以继续向导入方传递最终的 CSS 或 JS 错误。
 
 ## 配置
 

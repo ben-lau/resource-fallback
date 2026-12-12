@@ -92,7 +92,7 @@ Observer acts as a safety net, handling scenarios not covered by `__webpack_requ
 - **CSS chunks** (`<link>` tags emitted by `mini-css-extract-plugin` or `experiments.css`; even with `data-webpack`, CSS replacement does not belong to the webpack adapter)
 - **Other external `<script>` tags**
 
-Observer automatically skips `<script>` tags with `data-webpack` to avoid duplicate takeover of the same async JS chunk with the webpack adapter; that rule does not transfer CSS ownership, so CSS `<link>` replacement still belongs to Observer. Meanwhile the RuntimeModule wraps non-`j` `__webpack_require__.f` loaders and swallows recognized CSS rejection so `Promise.all` does not fail before Observer replaces the `<link>`.
+Observer skips async scripts marked with `data-webpack` and handles stylesheet recovery. The original link receives load or error when recovery settles, so webpack can complete its native CSS promise.
 
 ### chunkLoadingGlobal Hook
 

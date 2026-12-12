@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+test.beforeEach(async ({ context }) => {
+  await context.route(/^http:\/\/[^/]+\.example\.invalid\//, (route) =>
+    route.abort('namenotresolved'),
+  );
+});
+
 interface RfEvent {
   type: string;
   payload: unknown;
@@ -43,6 +49,9 @@ test('entry + lazy routes fall back from fake CDN to origin', async ({ page }) =
 
   await page.click('[data-testid="link-about"]');
   await expect(page.getByTestId('about-loaded')).toBeVisible({ timeout: 30_000 });
+  expect(
+    await page.getByTestId('about-loaded').evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).toBe('rgb(232, 255, 232)');
 
   await page.click('[data-testid="link-about2"]');
   await expect(page.getByTestId('about2-loaded')).toBeVisible({ timeout: 30_000 });

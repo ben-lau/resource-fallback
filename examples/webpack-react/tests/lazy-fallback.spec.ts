@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+test.beforeEach(async ({ context }) => {
+  await context.route(/^http:\/\/[^/]+\.example\.invalid\//, (route) =>
+    route.abort('namenotresolved'),
+  );
+});
+
 interface RfEvent {
   type: string;
   payload: unknown;
@@ -56,6 +62,9 @@ test('lazy modules load and circuit breaker trips after threshold', async ({ pag
   // Load Module B — circuit breaker may have tripped, should still succeed
   await page.click('button:has-text("Load Module B")');
   await expect(page.getByTestId('lazy-b-loaded')).toBeVisible({ timeout: 30_000 });
+  expect(
+    await page.getByTestId('lazy-b-loaded').evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).toBe('rgb(255, 243, 224)');
 
   // Load Module C
   await page.click('button:has-text("Load Module C")');

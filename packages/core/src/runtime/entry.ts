@@ -123,6 +123,7 @@ export function install(config: InstallOptions): void {
       ownership,
       log,
       sri: prepared.sri,
+      canRecover: internal.canRecover,
     });
     controls.push(observerCtl);
     const webpackCtl = installWebpackAdapter({
@@ -137,7 +138,6 @@ export function install(config: InstallOptions): void {
       config: prepared,
       coordinator,
       ownership,
-      log,
       target: g as unknown as Record<string, unknown>,
       resolveUrl: (filename) => resolveBuiltUrl(prepared, filename),
     });

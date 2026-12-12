@@ -92,7 +92,7 @@ Observer 作为安全网，处理 `__webpack_require__.l` 未覆盖的场景：
 - **CSS chunk**（`mini-css-extract-plugin` 或 `experiments.css` 产生的 `<link>` 标签；即使带 `data-webpack`，CSS 替换仍不由 webpack adapter 接管）
 - **其他外部 `<script>`**
 
-Observer 自动跳过带 `data-webpack` 的 `<script>` 标签，避免与 webpack adapter 重复处理同一个异步 JS chunk；这条规则不改变 CSS 所有权，CSS `<link>` 仍由 Observer 替换。与此同时，RuntimeModule 会包装非 `j` 的 `__webpack_require__.f` loader，吞掉已识别的 CSS rejection，避免 `Promise.all` 在 Observer 替换 `<link>` 之前提前失败。
+Observer 跳过带 `data-webpack` 的异步脚本，并负责样式表的恢复。命中规则的样式表恢复结束时，原始 link 收到 load 或 error，Webpack 原有的 CSS Promise 继续完成。
 
 ### chunkLoadingGlobal hook
 

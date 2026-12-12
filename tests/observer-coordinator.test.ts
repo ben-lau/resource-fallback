@@ -137,6 +137,45 @@ describe('observer coordinator transport', () => {
     control.dispose();
   });
 
+  it.each(['load', 'error'])(
+    'settles the original stylesheet with %s after recovery',
+    async (result) => {
+      const control = installObserver({
+        coordinator: createCoordinator(),
+        ownership: createOwnershipRegistry(),
+        log: createLogger(false),
+        sri: 'keep',
+      });
+      try {
+        const source = document.createElement('link');
+        source.rel = 'stylesheet';
+        source.href = cdn1 + 'lazy.css';
+        const onLoad = vi.fn();
+        const onError = vi.fn();
+        source.addEventListener('load', onLoad);
+        source.addEventListener('error', onError);
+        const anchor = document.createElement('meta');
+        document.head.append(source, anchor);
+
+        dispatchError(source);
+        source.remove();
+        expect(onError).not.toHaveBeenCalled();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const replacement = document.head.querySelector('link')!;
+        expect(replacement.href).toBe(cdn2 + 'lazy.css');
+        expect(replacement.nextSibling).toBe(anchor);
+        replacement.dispatchEvent(new Event(result));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(onLoad).toHaveBeenCalledTimes(result === 'load' ? 1 : 0);
+        expect(onError).toHaveBeenCalledTimes(result === 'error' ? 1 : 0);
+      } finally {
+        control.dispose();
+      }
+    },
+  );
+
   it('does not recover or replace when another entrance owns the canonical URL', async () => {
     const ownership = createOwnershipRegistry();
     const admission = ownership.admit('vite', urlResourceKey(cdn1 + 'shared.js'));

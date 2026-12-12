@@ -102,11 +102,9 @@ chunk 加载请求
 - **Observer** — 入口脚本（无 `data-webpack`）、CSS chunk、其他外部 `<script>`
   :::
 
-#### CSS chunk promise 处理
+#### CSS chunk Promise
 
-`mini-css-extract-plugin` 和 webpack `experiments.css` 会在 `__webpack_require__.f` 上注册非 `j` loader（如 `miniCss`、`css`）。当异步 chunk 同时包含 JS 和独立 CSS 时，`__webpack_require__.e(chunkId)` 会对这些 loader Promise 执行 `Promise.all`。
-
-如果 CSS `<link>` 加载失败，webpack 生成的 `onerror` 会以 `CSS_CHUNK_LOAD_FAILED`（或指向 `.css` 请求的错误）reject。Webpack RuntimeModule 在这里做的事情只有一件：吞掉这类已识别的 CSS rejection，避免 `Promise.all` 提前短路；真正的 `<link>` 替换仍由 Observer 负责。换句话说，Webpack hook 负责“不要过早失败”，Observer 负责“生成并接管新的 CSS 节点”。
+Observer 在原文档位置恢复命中规则的样式表。恢复结束后，原始 link 的 load 或 error 处理函数会收到终态，Webpack 自己的 CSS Promise 因此反映样式是否就绪。
 
 #### 第二层：Observer
 

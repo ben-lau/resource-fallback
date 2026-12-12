@@ -82,7 +82,6 @@ function setup(opts?: {
     config,
     coordinator,
     ownership: createOwnershipRegistry(),
-    log,
     target: getGlobal(),
     resolveUrl: (filename) => cdn1 + filename,
   });
@@ -201,50 +200,13 @@ describe('vite-adapter', () => {
     });
   });
 
-  describe('vite:preloadError', () => {
-    function dispatchPreloadError(payload: unknown): Event {
-      const evt = new Event('vite:preloadError', { cancelable: true });
-      (evt as Event & { payload?: unknown }).payload = payload;
-      window.dispatchEvent(evt);
-      return evt;
-    }
-
-    it('calls preventDefault so __vitePreload does not throw', () => {
-      setup();
-      const evt = dispatchPreloadError(
-        new Error('Unable to preload CSS for https://cdn1.example.com/assets/chunk.css'),
-      );
-      expect(evt.defaultPrevented).toBe(true);
-    });
-
-    it('does not emit a recovery event for the CSS preload signal', () => {
-      const events: string[] = [];
-      setup({
-        onFallback: (e) => events.push('fallback:' + (e as { from: string }).from),
-      });
-
-      dispatchPreloadError(
-        new Error('Unable to preload CSS for https://cdn1.example.com/assets/chunk.css'),
-      );
-
-      expect(events).toEqual([]);
-    });
-
-    it('prevents a managed preloadError with target.src', () => {
-      const events: string[] = [];
-      setup({
-        onFallback: (e) => events.push('fallback:' + (e as { from: string }).from),
-      });
-
-      dispatchPreloadError({ target: { src: cdn1 + 'assets/chunk.js' } });
-
-      expect(events).toEqual([]);
-    });
-
-    it('leaves an unparseable preloadError uncancelled', () => {
-      setup();
-      const evt = dispatchPreloadError(null);
-      expect(evt.defaultPrevented).toBe(false);
-    });
+  it('leaves a terminal dynamic import error for Vite to propagate', () => {
+    setup();
+    const event = new Event('vite:preloadError', { cancelable: true });
+    (event as Event & { payload?: unknown }).payload = new TypeError(
+      'Failed to fetch dynamically imported module: https://cdn1.example.com/assets/chunk.js',
+    );
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
   });
 });

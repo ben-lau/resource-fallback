@@ -79,14 +79,9 @@ Vite `base` 应当与 `rules[].base`（rule `base`）保持一致，确保构建
 - `<link rel="preconnect">` 标签
 - `<script>` 内联运行时 IIFE 和 `install(config)` 调用
 
-### vite:preloadError 处理
+### 异步样式
 
-运行时监听 Vite 的 `vite:preloadError` 事件。当 modulepreload 失败时：
-
-- 读取 `event.payload`
-- 提取出的 URL 若匹配已配置的 rule，就调用 `event.preventDefault()`
-- 这里不会直接更新熔断器状态、发出恢复事件，也不会自己选下一个 fallback URL
-- CSS `<link>` 失败仍然由 Observer 负责处理；这里的职责只是阻止 Vite 在 managed failure 上继续抛错
+对于命中规则的样式表，Observer 让 Vite 原有的预加载等待替换结果。替换样式就绪时通知加载成功，候选耗尽时通知失败。Vite 可以继续向导入方传递最终的 CSS 或 JS 错误。
 
 ## 配置示例
 

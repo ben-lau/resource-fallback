@@ -79,14 +79,9 @@ When \`serviceWorker\` is enabled, \`generateBundle\` emits \`rf-sw.js\` and \`m
 - `<link rel="preconnect">` tags
 - a `<script>` that inlines the runtime IIFE and the `install(config)` call
 
-### vite:preloadError handling
+### Async stylesheets
 
-The runtime listens for Vite's `vite:preloadError` event. When modulepreload fails:
-
-- the adapter reads `event.payload`
-- if the extracted URL matches a configured rule, it calls `event.preventDefault()`
-- it does not update circuit state, emit a recovery event, or choose a fallback URL directly
-- CSS `<link>` failures remain Observer-owned; this handler only stops Vite from throwing on a managed failure
+For a stylesheet covered by a rule, Observer lets Vite's original preload wait for the replacement stylesheet. It signals load once the replacement is ready, or error when the candidates are exhausted. Vite can propagate terminal CSS and JS errors to the import caller.
 
 ## Configuration example
 

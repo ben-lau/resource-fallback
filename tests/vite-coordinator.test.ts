@@ -45,7 +45,6 @@ function createRuntime(
     config,
     coordinator,
     ownership: createOwnershipRegistry(),
-    log: createLogger(false),
     target,
     resolveUrl: (filename) => cdn1 + filename,
   });
@@ -125,18 +124,6 @@ describe('vite coordinator transport', () => {
     control.dispose();
   });
 
-  it('does not cancel an unmatched preload error', () => {
-    const { control } = createRuntime(vi.fn().mockResolvedValue({}));
-    const event = new Event('vite:preloadError', { cancelable: true });
-    (event as Event & { payload?: unknown }).payload = new Error(
-      'Unable to preload CSS for https://other.example.com/a.css',
-    );
-    window.dispatchEvent(event);
-
-    expect(event.defaultPrevented).toBe(false);
-    control.dispose();
-  });
-
   it('uses native import when another entrance already owns the resource', async () => {
     const ownership = createOwnershipRegistry();
     const key = urlResourceKey(cdn1 + 'assets/a.js');
@@ -155,7 +142,6 @@ describe('vite coordinator transport', () => {
       config: compileRuntimeConfig({ rules: [{ base: cdn1, urls: [cdn1] }] }),
       coordinator,
       ownership,
-      log: createLogger(false),
       target,
       resolveUrl: (filename) => cdn1 + filename,
     });

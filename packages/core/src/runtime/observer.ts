@@ -14,6 +14,7 @@ export interface ObserverDeps {
   ownership: OwnershipRegistry;
   log: Logger;
   sri: SriPolicy;
+  canRecover?(url: string): boolean;
 }
 
 type ManagedElement = HTMLScriptElement | HTMLLinkElement;
@@ -28,17 +29,23 @@ export function installObserver(deps: ObserverDeps): { dispose(): void } {
   }
 
   let disposed = false;
+  const pendingStylesheets = new WeakSet<ManagedElement>();
+  const forwardedErrors = new WeakSet<Event>();
   window.addEventListener('error', onError, true);
 
   function onError(event: Event): void {
-    if (disposed) return;
+    if (disposed || forwardedErrors.has(event)) return;
     const element = event.target as HTMLElement | null;
     if (!element || element === (window as unknown as HTMLElement)) return;
     if (!isSupportedElement(element)) return;
     if (isWebpackChunkScript(element) || element.hasAttribute(MANAGED_ATTR)) return;
 
+    if (pendingStylesheets.has(element)) {
+      event.stopImmediatePropagation();
+      return;
+    }
     const initialUrl = readUrl(element);
-    if (!initialUrl) return;
+    if (!initialUrl || deps.canRecover?.(initialUrl) === false) return;
 
     const logicalKey = urlResourceKey(initialUrl);
     const admission = deps.ownership.admit('observer', logicalKey);
@@ -60,13 +67,25 @@ export function installObserver(deps: ObserverDeps): { dispose(): void } {
       return;
     }
 
-    void recovery
-      .finally(() => {
-        if (admission.kind === 'acquired') admission.lease.release();
-      })
-      .catch(() => {
-        // 终端错误已经由 EventBus 发送；Observer 不把它重新抛到 window。
-      });
+    const waitForStylesheet = element.tagName === 'LINK';
+    if (waitForStylesheet) {
+      // Bundler preload promises listen on the original link. Complete that
+      // link only after the replacement has loaded or recovery has failed.
+      pendingStylesheets.add(element);
+      event.stopImmediatePropagation();
+    }
+    const finish = (type: 'load' | 'error') => {
+      if (admission.kind === 'acquired') admission.lease.release();
+      if (!waitForStylesheet) return;
+      pendingStylesheets.delete(element);
+      const completion = new Event(type);
+      if (type === 'error') forwardedErrors.add(completion);
+      element.dispatchEvent(completion);
+    };
+    void recovery.then(
+      () => finish('load'),
+      () => finish('error'),
+    );
   }
 
   return {
@@ -85,6 +104,8 @@ export function createObserverTransport(
   log: Logger,
 ): RecoveryTransport<void> {
   let current = source;
+  const stylesheetParent = source.tagName === 'LINK' ? source.parentNode : null;
+  const nextSibling = source.nextSibling;
 
   return {
     attempt(input, signal) {
@@ -94,7 +115,8 @@ export function createObserverTransport(
           return;
         }
 
-        const parent = current.parentNode;
+        const parent =
+          current.parentNode || (stylesheetParent?.isConnected ? stylesheetParent : null);
         if (!parent) {
           log.warn('observer element parent is missing', { url: input.url });
           resolve({
@@ -143,8 +165,12 @@ export function createObserverTransport(
         signal.addEventListener('abort', onAbort, { once: true });
 
         try {
-          if (current.parentNode) current.parentNode.replaceChild(replacement, current);
-          else parent.appendChild(replacement);
+          if (current.parentNode === parent) parent.replaceChild(replacement, current);
+          else
+            parent.insertBefore(
+              replacement,
+              nextSibling?.parentNode === parent ? nextSibling : null,
+            );
           current = replacement;
         } catch (error) {
           log.warn('observer replacement failed', error);
@@ -181,7 +207,6 @@ function readUrl(element: ManagedElement): string {
 const SCRIPT_FORWARDED_ATTRS = [
   'type',
   'crossorigin',
-  'nonce',
   'referrerpolicy',
   'fetchpriority',
   'async',
@@ -195,7 +220,6 @@ const LINK_FORWARDED_ATTRS = [
   'type',
   'media',
   'crossorigin',
-  'nonce',
   'referrerpolicy',
   'fetchpriority',
   'disabled',
@@ -217,6 +241,7 @@ function cloneTag(
       replacement.setAttribute(attribute, source.getAttribute(attribute) || '');
     }
   }
+  if (source.nonce) replacement.nonce = source.nonce;
 
   if (sri !== 'strip' && source.hasAttribute('integrity')) {
     replacement.setAttribute('integrity', source.getAttribute('integrity') || '');

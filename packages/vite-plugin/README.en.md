@@ -73,14 +73,9 @@ When \`serviceWorker\` is enabled, \`generateBundle\` emits \`rf-sw.js\` and \`m
 
 `__RF__.load(filename)` resolves the initial URL first, then delegates retry / fallback / deadline / cancellation to the shared Coordinator. It also uses a normalized URL key so concurrent loads from the same owner can share one recovery Promise.
 
-### vite:preloadError Handling
+### Async stylesheets
 
-The runtime also listens for Vite's `vite:preloadError` event. When modulepreload fails:
-
-- the adapter reads `event.payload`
-- if the extracted URL matches a configured rule, it calls `event.preventDefault()`
-- it does not update circuit state, emit a recovery event, or choose a fallback URL directly
-- CSS `<link>` failures remain Observer-owned
+For a stylesheet covered by a rule, Observer lets Vite's original preload wait for the replacement stylesheet. It signals load once the replacement is ready, or error when the candidates are exhausted. Vite can propagate terminal CSS and JS errors to the import caller.
 
 ## Configuration
 
