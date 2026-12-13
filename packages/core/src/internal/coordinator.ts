@@ -27,6 +27,8 @@ export type AttemptResult<T> =
   | { readonly ok: false; readonly failure: AttemptFailure };
 
 export interface RecoveryTransport<T> {
+  /** A pending import or script loader may still execute after its deadline. */
+  readonly retryAfterTimeout?: boolean;
   attempt(input: AttemptInput, signal: AbortSignal): Promise<AttemptResult<T>>;
 }
 
@@ -138,7 +140,6 @@ interface SessionDeps {
 }
 
 function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFlightSession<T> {
-  const controller = new AbortController();
   let resolveOuter!: (value: T) => void;
   let rejectOuter!: (reason: unknown) => void;
   const promise = new Promise<T>((resolve, reject) => {
@@ -189,7 +190,6 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
     cancelAttempt = null;
     cancelDelay?.();
     cancelDelay = null;
-    controller.abort();
     if (emitError && failure.kind !== 'aborted') emitErrorOnce(failure);
     deps.bus.close(sessionId);
     rejectOuter(rejection);
@@ -202,7 +202,6 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
     sessionTimer = undefined;
     cancelDelay?.();
     cancelDelay = null;
-    controller.abort();
     deps.bus.close(sessionId);
     resolveOuter(value);
   };
@@ -241,12 +240,7 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
     while (!settled && state && state.phase !== 'done') {
       state = beginAttempt(state);
       currentUrl = state.currentUrl;
-      const result = await attempt(
-        request.transport,
-        state,
-        controller.signal,
-        deps.attemptTimeoutMs,
-      );
+      const result = await attempt(request.transport, state, deps.attemptTimeoutMs);
       if (settled || !state) return;
 
       if (result.ok) {
@@ -269,8 +263,14 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
   ): Promise<boolean> {
     if (settled || !state) return false;
 
+    if (failure.kind === 'timeout' && request.transport.retryAfterTimeout === false) {
+      finishReject(failure, true);
+      return false;
+    }
     const exhausted = state.attemptOnUrl + 1 > ruleForSession.retry.max;
-    if (exhausted) deps.circuit.recordFailure(hostOf(currentUrl));
+    if (exhausted && failure.kind !== 'execution' && failure.kind !== 'aborted') {
+      deps.circuit.recordFailure(hostOf(currentUrl));
+    }
     const transition = transitionAfterFailure(
       state,
       failure,
@@ -339,15 +339,12 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
   function attempt<TValue>(
     transport: RecoveryTransport<TValue>,
     currentState: RecoveryState,
-    signal: AbortSignal,
     timeoutMs: number,
   ): Promise<AttemptResult<TValue>> {
     return new Promise((resolve) => {
+      const controller = new AbortController();
       let done = false;
-      const timer = setTimeout(
-        () => settle({ ok: false, failure: { kind: 'timeout' } }),
-        timeoutMs,
-      );
+      const timer = setTimeout(() => cancel({ kind: 'timeout' }), timeoutMs);
       const settle = (result: AttemptResult<TValue>) => {
         if (done) return;
         done = true;
@@ -355,8 +352,10 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
         if (cancelAttempt === cancel) cancelAttempt = null;
         resolve(result);
       };
-      const cancel = (failure: AttemptFailure) =>
-        settle({ ok: false, failure } as AttemptResult<TValue>);
+      const cancel = (failure: AttemptFailure) => {
+        settle({ ok: false, failure });
+        controller.abort();
+      };
       cancelAttempt = cancel;
 
       try {
@@ -367,7 +366,7 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
           totalAttempts: currentState.totalAttempts,
           phase: currentState.phase,
         };
-        Promise.resolve(transport.attempt(input, signal)).then(
+        Promise.resolve(transport.attempt(input, controller.signal)).then(
           (result) => settle(result),
           (error) => settle({ ok: false, failure: failureFromThrown(error) }),
         );

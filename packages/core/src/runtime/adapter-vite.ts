@@ -31,6 +31,7 @@ export function createViteTransport(
   nativeImport?: NativeImport,
 ): RecoveryTransport<unknown> {
   return {
+    retryAfterTimeout: false,
     async attempt(input, signal) {
       if (signal.aborted) return { ok: false, failure: { kind: 'aborted' } };
 
@@ -42,10 +43,22 @@ export function createViteTransport(
           : importer(importUrl));
         return { ok: true, value };
       } catch (error) {
-        return { ok: false, failure: { kind: 'load-error', error } };
+        return {
+          ok: false,
+          failure: { kind: isModuleLoadError(error) ? 'load-error' : 'execution', error },
+        };
       }
     },
   };
+}
+
+function isModuleLoadError(error: unknown): boolean {
+  return (
+    error instanceof TypeError &&
+    /^(?:Failed to fetch dynamically imported module:|error loading dynamically imported module:|Importing a module script failed\.?$)/i.test(
+      error.message,
+    )
+  );
 }
 
 /**

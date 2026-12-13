@@ -44,12 +44,24 @@ export function normalizeFallbackRules(rules: FallbackRule[] | undefined): Fallb
 
 /** 去掉 URL 中已有的 `__rf=` 查询参数。 */
 export function stripRetryParam(url: string): string {
-  return url.replace(/([?&])__rf=[^&#]*&?/g, (_m, sep) => sep).replace(/[?&]$/, '');
+  const queryIndex = url.indexOf('?');
+  const hashIndex = url.indexOf('#');
+  if (queryIndex < 0 || (hashIndex >= 0 && hashIndex < queryIndex)) return url;
+  const hash = hashIndex < 0 ? '' : url.slice(hashIndex);
+  const query = url.slice(queryIndex + 1, hashIndex < 0 ? undefined : hashIndex);
+  const remaining = query
+    .split('&')
+    .filter((param) => !param.startsWith('__rf='))
+    .join('&');
+  return url.slice(0, queryIndex) + (remaining ? '?' + remaining : '') + hash;
 }
 
 /** 追加 `__rf=<attempt-nonce>` 用于 ESM module cache bust。 */
 export function appendRetryParam(url: string, attempt: number): string {
   const clean = stripRetryParam(url);
   const nonce = attempt + '-' + Math.floor(Math.random() * 1e6).toString(36);
-  return clean + (clean.indexOf('?') === -1 ? '?' : '&') + '__rf=' + nonce;
+  const hashIndex = clean.indexOf('#');
+  const hash = hashIndex < 0 ? '' : clean.slice(hashIndex);
+  const urlWithoutHash = hashIndex < 0 ? clean : clean.slice(0, hashIndex);
+  return urlWithoutHash + (urlWithoutHash.includes('?') ? '&' : '?') + '__rf=' + nonce + hash;
 }

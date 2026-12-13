@@ -7,6 +7,17 @@ import {
   normalizeFallbackRules,
   serialiseConfig,
 } from '../packages/core/src/index';
+import { appendRetryParam, stripRetryParam } from '../packages/core/src/runtime/utils';
+
+describe('module retry URLs', () => {
+  it('updates only the reserved query parameter and preserves the fragment', () => {
+    const url = 'https://cdn.example.com/chunk.js?__rf=1&__rf=2&token=a%2fb#fragment?__rf=keep';
+    expect(stripRetryParam(url)).toBe(
+      'https://cdn.example.com/chunk.js?token=a%2fb#fragment?__rf=keep',
+    );
+    expect(appendRetryParam(url, 3)).toMatch(/\?token=a%2fb&__rf=3-[a-z0-9]+#fragment\?__rf=keep$/);
+  });
+});
 
 describe('ensureTrailingSlash', () => {
   it('appends slash when missing', () => {

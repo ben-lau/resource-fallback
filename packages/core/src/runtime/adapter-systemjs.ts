@@ -129,6 +129,7 @@ function proxyInstantiate(this: SystemJSLike, url: string, parentUrl?: string): 
   }
 
   const transport: RecoveryTransport<unknown> = {
+    retryAfterTimeout: false,
     attempt(input, signal) {
       if (signal.aborted) return Promise.resolve({ ok: false, failure: { kind: 'aborted' } });
       return Promise.resolve(registration.original.call(self, input.url, parentUrl)).then(

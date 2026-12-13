@@ -108,6 +108,7 @@ export function createObserverTransport(
   const nextSibling = source.nextSibling;
 
   return {
+    retryAfterTimeout: source.tagName === 'LINK',
     attempt(input, signal) {
       return new Promise((resolve) => {
         if (signal.aborted) {

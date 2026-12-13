@@ -210,6 +210,37 @@ describe('recovery coordinator', () => {
     expect(bus.emitError).toHaveBeenCalledTimes(1);
   });
 
+  it('aborts a timed-out attempt before starting a cancellable fallback', async () => {
+    const signals: AbortSignal[] = [];
+    const transport = {
+      attempt: vi.fn((_input, signal: AbortSignal) => {
+        signals.push(signal);
+        if (signals.length === 1) return deferred<AttemptResult<string>>().promise;
+        expect(signals[0].aborted).toBe(true);
+        expect(signal.aborted).toBe(false);
+        return Promise.resolve(success('fallback'));
+      }),
+    };
+    const coordinator = createRecoveryCoordinator({ config: createConfig(), attemptTimeoutMs: 15 });
+    const promise = coordinator.recover(request(transport));
+    const completed = expect(promise).resolves.toBe('fallback');
+    await vi.advanceTimersByTimeAsync(15);
+    await completed;
+    expect(signals[0]).not.toBe(signals[1]);
+  });
+
+  it('does not start a fallback while a non-cancellable script can still execute', async () => {
+    const late = deferred<AttemptResult<string>>();
+    const transport = { retryAfterTimeout: false, attempt: vi.fn(() => late.promise) };
+    const coordinator = createRecoveryCoordinator({ config: createConfig(), attemptTimeoutMs: 15 });
+    const promise = coordinator.recover(request(transport));
+    const completed = expect(promise).rejects.toMatchObject({ kind: 'timeout' });
+    await vi.advanceTimersByTimeAsync(15);
+    late.resolve(success('late'));
+    await completed;
+    expect(transport.attempt).toHaveBeenCalledOnce();
+  });
+
   it('cancels the active session without falling back', async () => {
     const bus = createBus();
     const circuit = createCircuit();

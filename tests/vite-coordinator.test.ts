@@ -85,7 +85,7 @@ describe('vite coordinator transport', () => {
   });
 
   it('shares the same mapped rejection Promise for concurrent callers', async () => {
-    const error = new Error('load failed');
+    const error = new TypeError('Importing a module script failed.');
     const importer = vi.fn().mockRejectedValue(error);
     const { target, control } = createRuntime(importer, undefined, 0);
     const load = target.load as (filename: string) => Promise<unknown>;
@@ -109,10 +109,23 @@ describe('vite coordinator transport', () => {
     control.dispose();
   });
 
+  it('surfaces an evaluation exception without importing the module again', async () => {
+    const error = new TypeError('application initialisation failed');
+    const importer = vi.fn().mockRejectedValue(error);
+    const { target, control } = createRuntime(importer);
+    try {
+      const load = target.load as (filename: string) => Promise<unknown>;
+      await expect(load('assets/broken.js')).rejects.toBe(error);
+      expect(importer).toHaveBeenCalledOnce();
+    } finally {
+      control.dispose();
+    }
+  });
+
   it('adds a cache-busting parameter only on a same-url retry', async () => {
     const importer = vi
       .fn()
-      .mockRejectedValueOnce(new Error('first failure'))
+      .mockRejectedValueOnce(new TypeError('Importing a module script failed.'))
       .mockResolvedValueOnce({ default: 'A' });
     const { target, control } = createRuntime(importer);
 

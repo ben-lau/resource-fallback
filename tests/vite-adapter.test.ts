@@ -148,7 +148,8 @@ describe('vite-adapter', () => {
       let callCount = 0;
       const importMock = vi.fn().mockImplementation((_url: string) => {
         callCount++;
-        if (callCount <= 1) return Promise.reject(new Error('fail'));
+        if (callCount <= 1)
+          return Promise.reject(new TypeError('Importing a module script failed.'));
         return Promise.resolve({ default: 'ok' });
       });
       setViteImportModule(importMock);
@@ -167,7 +168,8 @@ describe('vite-adapter', () => {
       const events: string[] = [];
       const importMock = vi.fn().mockImplementation(() => {
         callCount++;
-        if (callCount <= 3) return Promise.reject(new Error('fail'));
+        if (callCount <= 3)
+          return Promise.reject(new TypeError('Importing a module script failed.'));
         return Promise.resolve({ default: 'ok' });
       });
       setViteImportModule(importMock);
