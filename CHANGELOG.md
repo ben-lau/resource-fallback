@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 Packages (`@resource-fallback/core`, `@resource-fallback/vite-plugin`, `@resource-fallback/webpack-plugin`) are released with the same version number.
 
+## [0.4.0](https://github.com/ben-lau/resource-fallback/compare/v0.3.3...v0.4.0) (2026-12-13)
+
+
+### Features
+
+* diagnose fallback configuration during builds ([24e988b](https://github.com/ben-lau/resource-fallback/commit/24e988b2e3523956583d39c156f0292f76040709))
+* support automatic external runtime under CSP ([03ff976](https://github.com/ben-lau/resource-fallback/commit/03ff976aebd99240eac01aa6eecdc0f82e2385d1))
+
+
+### Bug Fixes
+
+* **core:** identify invalid external runtime JSON ([3288304](https://github.com/ben-lau/resource-fallback/commit/32883048f257979f22bc6c7fe14d2e050229a1b9))
+
 ## [0.3.3](https://github.com/ben-lau/resource-fallback/compare/v0.3.2...v0.3.3) (2026-12-11)
 
 
