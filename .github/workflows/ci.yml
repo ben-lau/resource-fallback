@@ -180,7 +180,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: '.node-version'
           cache: pnpm
@@ -276,7 +276,7 @@ jobs:
             core.setOutput('number', pr?.number || '');
             if (!pr) core.info('No pending release PR; copy installation commands from the preview job summary.');
 
-      - uses: marocchino/sticky-pull-request-comment@v3
+      - uses: marocchino/sticky-pull-request-comment@v4
         if: steps.release-pr.outputs.number != ''
         with:
           number: ${{ steps.release-pr.outputs.number }}
