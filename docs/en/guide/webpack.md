@@ -85,8 +85,8 @@ Chunk load request
   │   ├── Original <script> load
   │   │   ├── Success → Coordinator → done(event)
   │   │   └── Failure → Coordinator recovery
-  │   │       ├── retry → create new <script>, delay and retry
-  │   │       ├── fallback → create new <script>, switch URL
+  │   │       ├── retry → back off, then call the native loader
+  │   │       ├── fallback → pass the next URL to the native loader
   │   │       └── giveup → done(event) (let webpack handle the error)
 ```
 

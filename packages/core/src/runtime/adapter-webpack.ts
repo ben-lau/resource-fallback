@@ -4,26 +4,33 @@ import type {
   RecoveryTransport,
 } from '../internal/coordinator';
 import type { OwnershipRegistry } from '../internal/ownership';
-import { webpackResourceKey } from '../internal/resource-identity';
+import { urlResourceKey, webpackResourceKey } from '../internal/resource-identity';
 import type { Logger } from './logger';
+
+export type WebpackEvent = Event | { type: string; target?: { src: string } } | undefined;
+type OnLoad = (event?: WebpackEvent) => void;
 
 export interface WebpackRequireLike {
   l?: (
     url: string,
-    done: (event?: WebpackEvent) => void,
+    done: OnLoad,
     key?: string,
     chunkId?: string | number,
+    fetchPriority?: string,
   ) => void;
   __rfWrapped?: boolean;
-  __rf_wrapped?: boolean;
-  nc?: string;
-  crossOrigin?: string;
-  referrerPolicy?: string;
-  charset?: string;
-  trustedScriptUrl?: unknown;
 }
 
-export type WebpackEvent = Event | { type: string } | undefined;
+export interface WebpackLoadRequest {
+  readonly runtime: object;
+  readonly url: string;
+  readonly key?: string;
+  readonly chunkId?: string | number;
+  load(url: string, done: OnLoad): void;
+  done: OnLoad;
+}
+
+type RecoverWebpackLoad = (request: WebpackLoadRequest) => boolean;
 
 type ChunkPushArg = [
   chunkIds: Array<string | number>,
@@ -35,21 +42,12 @@ interface ChunkArrayLike extends Array<ChunkPushArg> {
   __rfHooked?: boolean;
 }
 
-export interface WebpackLoadMetadata {
-  readonly key?: string;
-  readonly chunkId?: string | number;
-  readonly nonce?: string;
-  readonly crossOrigin?: string;
-  readonly referrerPolicy?: string;
-  readonly charset?: string;
-  readonly trustedScriptUrl?: unknown;
-}
-
 export interface WebpackAdapterDeps {
   coordinator: RecoveryCoordinator;
   ownership: OwnershipRegistry;
   log: Logger;
   canRecover?(url: string): boolean;
+  recoverLoad?: RecoverWebpackLoad;
   chunkLoadingGlobals?: string[];
 }
 
@@ -75,44 +73,106 @@ interface RequirePatch {
   markerValue: boolean | undefined;
 }
 
-export function createWebpackScriptTransport(
-  firstAttempt: (url: string, done: (event?: WebpackEvent) => void) => void,
-  metadata: WebpackLoadMetadata,
+export function createWebpackRecovery(
+  deps: Pick<WebpackAdapterDeps, 'coordinator' | 'ownership' | 'canRecover'>,
+): RecoverWebpackLoad {
+  const runtimeIds = new WeakMap<object, number>();
+  let nextRuntimeId = 0;
+
+  return (request) => {
+    if (deps.canRecover?.(request.url) === false) return false;
+    const admission = deps.ownership.admit('webpack', urlResourceKey(request.url));
+    if (admission.kind === 'denied') return false;
+
+    let id = runtimeIds.get(request.runtime);
+    if (id === undefined) {
+      id = ++nextRuntimeId;
+      runtimeIds.set(request.runtime, id);
+    }
+    const logicalKey = id + ':' + webpackResourceKey(request.url, request);
+    const release = () => {
+      if (admission.kind === 'acquired') admission.lease.release();
+    };
+    let recovery: Promise<WebpackEvent>;
+    try {
+      recovery = deps.coordinator.recover({
+        owner: 'webpack',
+        logicalKey,
+        initialUrl: request.url,
+        transport: createWebpackTransport(request, deps.ownership),
+      });
+    } catch (error) {
+      release();
+      request.done(toWebpackFailure(error, request.url));
+      return true;
+    }
+    void recovery.then(
+      (event) => {
+        release();
+        request.done(event);
+      },
+      (error) => {
+        release();
+        request.done(toWebpackFailure(error, request.url));
+      },
+    );
+    return true;
+  };
+}
+
+function createWebpackTransport(
+  request: WebpackLoadRequest,
+  ownership: OwnershipRegistry,
 ): RecoveryTransport<WebpackEvent> {
   return {
+    retryAfterTimeout: false,
     attempt(input, signal) {
       if (signal.aborted) return Promise.resolve({ ok: false, failure: { kind: 'aborted' } });
-
-      if (input.attempt === 1) {
-        return new Promise((resolve) => {
-          let settled = false;
-          const settle = (result: AttemptResult<WebpackEvent>) => {
-            if (settled) return;
-            settled = true;
-            resolve(result);
-          };
-          try {
-            firstAttempt(input.url, (event) => settle(classifyWebpackEvent(event)));
-          } catch (error) {
-            settle({ ok: false, failure: { kind: 'unknown', error } });
-          }
-        });
+      const admission = ownership.admit('webpack', urlResourceKey(input.url));
+      if (admission.kind === 'denied') {
+        return Promise.resolve({ ok: false, failure: { kind: 'aborted' } });
       }
-
-      return loadFreshWebpackScript(input.url, metadata, signal);
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = (result: AttemptResult<WebpackEvent>) => {
+          if (done) return;
+          done = true;
+          signal.removeEventListener('abort', onAbort);
+          if (admission.kind === 'acquired') admission.lease.release();
+          resolve(result);
+        };
+        const onAbort = () => finish({ ok: false, failure: { kind: 'aborted' } });
+        signal.addEventListener('abort', onAbort, { once: true });
+        try {
+          // Webpack clears its in-progress entry and script before reporting a
+          // load error. Reusing its loader then preserves output settings and plugins.
+          request.load(input.url, (event) => {
+            if (event?.type === 'error' || event?.type === 'timeout') {
+              finish({
+                ok: false,
+                failure: {
+                  kind: event.type === 'timeout' ? 'timeout' : 'load-error',
+                  error: event,
+                },
+              });
+            } else {
+              finish({ ok: true, value: event });
+            }
+          });
+        } catch (error) {
+          finish({ ok: false, failure: { kind: 'execution', error } });
+        }
+      });
     },
   };
 }
 
-/**
- * 包装 webpack 的 chunk array 与 __webpack_require__.l。
- * 恢复决策全部委托给 RecoveryCoordinator；本文件只保留原生 loader 和新 script
- * 的回调/属性语义。
- */
+/** Hook the chunk array for pages that integrate the runtime without RuntimeModule. */
 export function installWebpackAdapter(deps: WebpackAdapterDeps): { dispose(): void } {
   if (typeof window === 'undefined') return { dispose() {} };
 
   const w = window as unknown as Record<string, unknown>;
+  const recoverLoad = deps.recoverLoad ?? createWebpackRecovery(deps);
   const arrayPatches: ArrayPatch[] = [];
   const runtimePatches: RuntimePatch[] = [];
   const requirePatches: RequirePatch[] = [];
@@ -163,7 +223,13 @@ export function installWebpackAdapter(deps: WebpackAdapterDeps): { dispose(): vo
       }
 
       for (const created of createdGlobals) {
-        if (w[created.name] === created.array) delete w[created.name];
+        if (
+          w[created.name] === created.array &&
+          created.array.push === Array.prototype.push &&
+          created.array.length === 0
+        ) {
+          delete w[created.name];
+        }
       }
     },
   };
@@ -222,66 +288,27 @@ export function installWebpackAdapter(deps: WebpackAdapterDeps): { dispose(): vo
     const hadMarker = Object.prototype.hasOwnProperty.call(req, '__rfWrapped');
     const markerValue = req.__rfWrapped;
     const wrapper = function (
+      this: unknown,
       url: string,
-      done: (event?: WebpackEvent) => void,
+      done: OnLoad,
       key?: string,
       chunkId?: string | number,
+      fetchPriority?: string,
     ): void {
-      if (!active || deps.canRecover?.(url) === false) {
-        originalL(url, done, key, chunkId);
+      if (
+        active &&
+        recoverLoad({
+          runtime: req,
+          url,
+          key,
+          chunkId,
+          done,
+          load: (candidate, complete) =>
+            originalL.call(this, candidate, complete, key, chunkId, fetchPriority),
+        })
+      )
         return;
-      }
-      const logicalKey = webpackResourceKey(url, { key, chunkId });
-      const admission = deps.ownership.admit('webpack', logicalKey);
-      if (admission.kind === 'denied') {
-        originalL(url, done, key, chunkId);
-        return;
-      }
-
-      const metadata: WebpackLoadMetadata = {
-        key,
-        chunkId,
-        nonce: req.nc,
-        crossOrigin: req.crossOrigin,
-        referrerPolicy: req.referrerPolicy,
-        charset: req.charset,
-        trustedScriptUrl: req.trustedScriptUrl,
-      };
-      const transport = createWebpackScriptTransport(
-        (firstUrl, complete) => originalL(firstUrl, complete, key, chunkId),
-        metadata,
-      );
-
-      let recovery: Promise<WebpackEvent>;
-      try {
-        recovery = deps.coordinator.recover({
-          owner: 'webpack',
-          logicalKey,
-          initialUrl: url,
-          transport,
-        });
-      } catch (error) {
-        if (admission.kind === 'acquired') admission.lease.release();
-        if (active) done(error as WebpackEvent);
-        return;
-      }
-
-      if (admission.kind === 'acquired') {
-        void recovery
-          .finally(() => admission.lease.release())
-          .catch(() => {
-            // callback 分支会把终端错误交回 webpack。
-          });
-      }
-
-      void recovery.then(
-        (event) => {
-          if (active) done(event);
-        },
-        (reason) => {
-          if (active) done(toWebpackFailure(reason));
-        },
-      );
+      originalL.call(this, url, done, key, chunkId, fetchPriority);
     };
 
     (wrapper as NonNullable<WebpackRequireLike['l']> & { __rf_wrapped?: boolean }).__rf_wrapped =
@@ -292,66 +319,11 @@ export function installWebpackAdapter(deps: WebpackAdapterDeps): { dispose(): vo
   }
 }
 
-function classifyWebpackEvent(event: WebpackEvent): AttemptResult<WebpackEvent> {
-  if (event && (event.type === 'error' || event.type === 'timeout')) {
-    return { ok: false, failure: { kind: 'load-error', error: event } };
-  }
-  return { ok: true, value: event };
-}
-
-function toWebpackFailure(reason: unknown): WebpackEvent {
+function toWebpackFailure(reason: unknown, initialUrl: string): WebpackEvent {
   if (reason && typeof reason === 'object') {
-    const error = (reason as { error?: unknown }).error;
-    if (error !== undefined) return error as WebpackEvent;
+    const { error, kind } = reason as { error?: WebpackEvent; kind?: string };
+    if (error?.type) return error;
+    return { type: kind === 'timeout' ? 'timeout' : 'error', target: { src: initialUrl } };
   }
   return { type: 'error' };
-}
-
-function loadFreshWebpackScript(
-  url: string,
-  metadata: WebpackLoadMetadata,
-  signal: AbortSignal,
-): Promise<AttemptResult<WebpackEvent>> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve({ ok: false, failure: { kind: 'aborted' } });
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.charset = metadata.charset || 'utf-8';
-    script.async = true;
-    if (metadata.key) script.setAttribute('data-webpack', metadata.key);
-    if (metadata.nonce) script.nonce = metadata.nonce;
-    if (metadata.crossOrigin) script.crossOrigin = metadata.crossOrigin;
-    if (metadata.referrerPolicy) script.referrerPolicy = metadata.referrerPolicy;
-
-    const trustedUrl = metadata.trustedScriptUrl === undefined ? url : metadata.trustedScriptUrl;
-    (script as unknown as { src: unknown }).src = trustedUrl;
-    let settled = false;
-
-    const cleanup = () => {
-      script.onload = null;
-      script.onerror = null;
-      signal.removeEventListener('abort', onAbort);
-    };
-    const settle = (result: AttemptResult<WebpackEvent>) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(result);
-    };
-    const onLoad = (event: Event) => settle({ ok: true, value: event });
-    const onError = () =>
-      settle({ ok: false, failure: { kind: 'load-error', error: { type: 'error' } } });
-    const onAbort = () => {
-      if (script.parentNode) script.parentNode.removeChild(script);
-      settle({ ok: false, failure: { kind: 'aborted' } });
-    };
-
-    script.onload = onLoad;
-    script.onerror = onError;
-    signal.addEventListener('abort', onAbort, { once: true });
-    (document.head || document.body || document.documentElement).appendChild(script);
-  });
 }

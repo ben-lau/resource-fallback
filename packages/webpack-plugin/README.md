@@ -77,8 +77,8 @@ chunk 加载请求
   │   ├── 原始 <script> 加载
   │   │   ├── 成功 → Coordinator → done(event)
   │   │   └── 失败 → Coordinator recovery
-  │   │       ├── retry → 创建新 <script>，延迟重试
-  │   │       ├── fallback → 创建新 <script>，切换 URL
+  │   │       ├── retry → 退避后调用原生 loader
+  │   │       ├── fallback → 让原生 loader 加载备用地址
   │   │       └── giveup → done(event)（让 webpack 处理错误）
 ```
 

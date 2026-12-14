@@ -10,7 +10,7 @@ import { createOwnershipRegistry } from '../internal/ownership';
 import type { RuntimeConfig } from '../types';
 import { installSystemJSAdapter } from './adapter-systemjs';
 import { installViteAdapter } from './adapter-vite';
-import { installWebpackAdapter } from './adapter-webpack';
+import { createWebpackRecovery, installWebpackAdapter } from './adapter-webpack';
 import { installSwAdapter } from './adapter-sw';
 import { createCircuitRegistry, mergeCircuit } from './circuit';
 import { createHookBus } from './hooks';
@@ -28,8 +28,8 @@ interface InstallOptions extends RuntimeConfig {
  * 加载语义接入同一个 coordinator，避免在插件里复制另一套回退状态机。
  */
 type RuntimeBridge = Pick<RecoveryCoordinator, 'cancelOwner'> & {
-  canRecover(url: string): boolean;
   recover<T>(request: RecoveryRequest<T>): Promise<T>;
+  loadWebpack: ReturnType<typeof createWebpackRecovery>;
 };
 
 interface RfGlobal {
@@ -108,8 +108,10 @@ export function install(config: InstallOptions): void {
     bus,
     circuit,
   });
+  const canRecover = (url: string) => !!matchRecoveryRule(prepared, url);
+  const loadWebpack = createWebpackRecovery({ coordinator, ownership, canRecover });
   const internal: RuntimeBridge = {
-    canRecover: (url) => !!matchRecoveryRule(prepared, url),
+    loadWebpack,
     recover: (request) => coordinator.recover(request),
     cancelOwner: (owner) => coordinator.cancelOwner(owner),
   };
@@ -123,14 +125,14 @@ export function install(config: InstallOptions): void {
       ownership,
       log,
       sri: prepared.sri,
-      canRecover: internal.canRecover,
+      canRecover,
     });
     controls.push(observerCtl);
     const webpackCtl = installWebpackAdapter({
       coordinator,
       ownership,
       log,
-      canRecover: internal.canRecover,
+      recoverLoad: loadWebpack,
       chunkLoadingGlobals: config.webpackChunkLoadingGlobals,
     });
     controls.push(webpackCtl);

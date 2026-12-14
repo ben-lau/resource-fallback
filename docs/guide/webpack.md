@@ -85,16 +85,16 @@ chunk 加载请求
   │   ├── 原始 <script> 加载
   │   │   ├── 成功 → Coordinator → done(event)
   │   │   └── 失败 → Coordinator recovery
-  │   │       ├── retry → 创建新 <script>，延迟重试
-  │   │       ├── fallback → 创建新 <script>，切换 URL
+  │   │       ├── retry → 退避后调用原生 loader
+  │   │       ├── fallback → 让原生 loader 加载备用地址
   │   │       └── giveup → done(event)（让 webpack 处理错误）
 ```
 
-同一个逻辑 chunk（`key`/`chunkId` 对应的 `logicalKey`）在并发触发时会加入同一 Coordinator session，共享同一个 recovery Promise，而不是各自独立重试。每次 retry/fallback 都会创建全新的 `<script>` 元素，并保留 webpack 的 `nonce`、`crossOrigin`、`referrerPolicy`、`charset`、`trustedScriptUrl` 等元数据；如果提供了 `key`，新节点还会带上 `data-webpack` 属性。
+并发调用按 Webpack runtime 和 chunk 身份共享恢复会话。每次尝试都交给 Webpack 原生 loader，由它应用输出选项与 Trusted Types 策略。
 
 #### data-webpack ownership
 
-重试/回退创建的 `<script>` 元素会设置 `data-webpack` 属性（值为 chunk loading key）。Observer 只会跳过带 `data-webpack` 的 `<script>`，避免与 webpack adapter 对同一个异步 JS chunk 重复接管；这条规则不适用于 CSS `<link>`，因此 CSS 仍由 Observer 负责替换。
+Webpack 在加载期间认领目标 URL。Observer 跳过这些请求以及带 `data-webpack` 的脚本。
 
 ::: info ownership 划分
 
