@@ -51,8 +51,8 @@ export interface FallbackRule {
 
 export type RetryEvent = { url: string; attempt: number };
 export type FallbackEvent = { from: string; to: string; reason?: unknown };
-/** Page: total session attempts. SW: attempts on the final URL, reset after each fallback. */
-export type SuccessEvent = { url: string; attempts: number };
+/** Total attempts in the recovery session, including the initial request. */
+export type SuccessEvent = { url: string; attempts: number; source?: 'cache' };
 export type ErrorEvent = { url: string; reason?: unknown };
 
 export interface RuntimeHooks {
@@ -60,8 +60,8 @@ export interface RuntimeHooks {
   onFallback?: (e: FallbackEvent) => void;
   onSuccess?: (e: SuccessEvent) => void;
   /**
-   * 页面恢复终止（候选耗尽、超时等）或 SW 透传网络失败时触发；SW 随后仍可能返回缓存。
-   * Fired on terminal page recovery or a bridged SW network failure; SW may still return cache.
+   * 页面或 SW 恢复终止且没有可用资源时触发。
+   * Fired when page or SW recovery ends without a usable resource.
    * 不会自动执行 `location.reload()` ——由业务决定如何兜底。
    */
   onError?: (e: ErrorEvent) => void;
@@ -81,6 +81,8 @@ export type DebugFlag = boolean | 'auto';
 export interface RuntimeConfig {
   rules: FallbackRule[];
   defaults?: { retry?: RetryOptions; circuit?: CircuitOptions };
+  /** Maximum wait for an individual attempt and the whole recovery, in milliseconds. */
+  timeouts?: { attemptMs?: number; sessionMs?: number };
   /** Live callbacks for the first manual install; plugin serialization drops functions. */
   hooks?: RuntimeHooks;
   /** Service Worker hybrid 资源回退配置。默认关闭。 */

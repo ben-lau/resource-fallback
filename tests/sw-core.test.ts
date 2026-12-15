@@ -101,6 +101,98 @@ describe('sw core', () => {
     ).toBe(false);
   });
 
+  it('handles absolute requests for root-relative manifest entries and rules', async () => {
+    const asset = '/app/assets/logo.png';
+    const browserUrl = new URL(asset, location.href).href;
+    const build: ResourceFallbackManifest = {
+      ...manifest,
+      rules: [{ base: '/app/', urls: [origin], retry: { max: 0, baseDelay: 0 } }],
+      assets: [{ url: asset, type: 'image', owner: 'sw' }],
+    };
+    const request = requestLike(browserUrl, 'image');
+    expect(shouldHandleSwRequest(request, build, { includeStyleImports: true })).toBe(true);
+    const fetcher = vi.fn(
+      async (input: Request) =>
+        new Response(input.url, { status: input.url === browserUrl ? 503 : 200 }),
+    );
+    const response = await fetchWithFallback(request, {
+      manifest: build,
+      cache: { enabled: false, cacheOpaque: false },
+      fetcher,
+      emit() {},
+    });
+    expect(await response.text()).toBe(origin + 'assets/logo.png');
+  });
+
+  it.each([200, 206])(
+    'serves a fallback HTTP %s response even if cache storage refuses it',
+    async (status) => {
+      const put = vi.fn().mockRejectedValue(new Error('Cache quota exceeded'));
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(new Response(null, { status: 503 }))
+        .mockResolvedValueOnce(new Response('fallback', { status }));
+      const events: string[] = [];
+      const response = await fetchWithFallback(requestLike(cdn + 'assets/logo.png', 'image'), {
+        manifest,
+        cache: { enabled: true, cacheOpaque: false },
+        caches: { open: async () => ({ put, match: async () => undefined }) },
+        fetcher,
+        emit: (type) => events.push(type),
+      });
+      expect(response.status).toBe(status);
+      expect(await response.text()).toBe('fallback');
+      expect(put).toHaveBeenCalledTimes(status === 206 ? 0 : 1);
+      expect(events).toEqual(['fallback', 'success']);
+    },
+  );
+
+  it('continues from the selected rule across overlapping candidate prefixes', async () => {
+    const seen: string[] = [];
+    const response = await fetchWithFallback(requestLike(cdn + 'assets/logo.png', 'image'), {
+      manifest: {
+        ...manifest,
+        rules: [{ base: cdn, urls: [origin, origin + 'mirror/'], retry: { max: 0, baseDelay: 0 } }],
+      },
+      cache: { enabled: false, cacheOpaque: false },
+      fetcher: async (request) => {
+        seen.push(request.url);
+        if (seen.length > 3) throw new Error('candidate was revisited');
+        return new Response(null, { status: 503 });
+      },
+      emit() {},
+    });
+    expect(response.status).toBe(503);
+    expect(seen).toEqual([
+      cdn + 'assets/logo.png',
+      origin + 'assets/logo.png',
+      origin + 'mirror/assets/logo.png',
+    ]);
+  });
+
+  it('cancels a stalled fetch before trying the next address within the session budget', async () => {
+    vi.useFakeTimers();
+    try {
+      const signals: AbortSignal[] = [];
+      const response = fetchWithFallback(requestLike(cdn + 'assets/logo.png', 'image'), {
+        manifest,
+        runtimeConfig: { timeouts: { attemptMs: 20, sessionMs: 50 } },
+        cache: { enabled: false, cacheOpaque: false },
+        fetcher: async (_request, signal) => {
+          signals.push(signal);
+          if (signals.length === 1) return new Promise(() => {});
+          return new Response('fallback');
+        },
+        emit() {},
+      });
+      await vi.advanceTimersByTimeAsync(20);
+      expect(await (await response).text()).toBe('fallback');
+      expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     ['assets/logo.png', 'image'],
     ['assets/font.woff2', 'font'],
@@ -177,7 +269,7 @@ describe('sw core', () => {
           to: origin + 'assets/logo.png',
         }),
       },
-      { type: 'success', event: { url: origin + 'assets/logo.png', attempts: 1 } },
+      { type: 'success', event: { url: origin + 'assets/logo.png', attempts: 2 } },
     ]);
     expect(await caches.store.get(cdn + 'assets/logo.png')?.text()).toBe('fallback');
   });
@@ -200,7 +292,7 @@ describe('sw core', () => {
 
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(await response.text()).toBe('cached-fallback');
-    expect(events).toEqual(['fallback', 'error']);
+    expect(events).toEqual(['fallback', 'success']);
   });
 
   it('keeps Request instances when cloning to fallback URLs', async () => {
@@ -299,10 +391,12 @@ describe('sw core', () => {
     expect(events).toEqual([]);
   });
 
-  it('cleans fallback caches that do not match the current manifest version', async () => {
+  it('cleans only obsolete caches belonging to the same scope', async () => {
     const deleted: string[] = [];
     const current = createFallbackCacheName(manifest);
-    const old = 'resource-fallback-rf-old';
+    const old = createFallbackCacheName({ ...manifest, version: 'rf-old' });
+    const retained = createFallbackCacheName({ ...manifest, version: 'rf-older' });
+    const otherScope = createFallbackCacheName(manifest, '/other/');
 
     await cleanupOldFallbackCaches(
       {
@@ -310,7 +404,7 @@ describe('sw core', () => {
           throw new Error('not used');
         },
         async keys() {
-          return [current, old, 'other-cache'];
+          return [current, old, retained, otherScope, 'other-cache'];
         },
         async delete(name: string) {
           deleted.push(name);
@@ -318,6 +412,8 @@ describe('sw core', () => {
         },
       },
       manifest,
+      '/',
+      new Set(['rf-older']),
     );
 
     expect(deleted).toEqual([old]);

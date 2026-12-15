@@ -153,6 +153,7 @@ function stripSwRuntimeConfig(config: RuntimeConfig): RuntimeConfig {
   return {
     rules: normalizeFallbackRules(config.rules),
     defaults: config.defaults,
+    timeouts: config.timeouts,
     debug: config.debug,
     sri: config.sri,
     serviceWorker: config.serviceWorker,

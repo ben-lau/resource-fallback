@@ -21,7 +21,7 @@ resource-fallback 通过 DOM CustomEvent 和可选 JS 函数钩子暴露运行�
 - 页面侧 Coordinator 事件里的 `reason` 是 transport / coordinator 产生的 opaque failure value，类型为 `unknown`
 - SW 透传到页面的 `reason` 可能包含 resolver giveup 原因，例如 `'rules-exhausted'` 或 `'no-match'`
 - 页面侧和 SW 的 `rf:success` 都只在经历 retry / fallback 后恢复成功时触发；首轮直接成功不会触发
-- SW 的恢复成功事件只针对可用的**网络**响应；若网络链路耗尽后命中缓存，当前实现会先发 `rf:error`，不会补发 `rf:success`
+- SW 在回退缓存命中后发出 \`rf:success\`，载荷包含 \`source: 'cache'\`。
   :::
 
 ### rf:retry：同一地址重试 {#rf-retry}
@@ -34,22 +34,11 @@ resource-fallback 通过 DOM CustomEvent 和可选 JS 函数钩子暴露运行�
 
 ### rf:success：成功与 attempts {#rf-success}
 
-| 来源             | `attempts` 的当前含义                   | 主 CDN 失败两次、备用首次成功 |
-| ---------------- | --------------------------------------- | ----------------------------- |
-| 页面 Coordinator | 本次恢复累计尝试次数，包含初始失败      | `3`                           |
-| Hybrid SW        | 最终 URL 上的尝试次数，每次切换候选重置 | `1`                           |
-
-两种来源均只报告经历恢复后的网络成功。首页请求演练展示页面侧口径。
+页面与 Hybrid SW 的 \`attempts\` 都表示同一次恢复的累计请求数，包含初始请求。SW 缓存命中的载荷带有 \`source: 'cache'\`。首次请求直接成功时不会发出恢复成功事件。
 
 ### rf:error：终态与缓存恢复 {#rf-error}
 
-页面侧表示恢复终止，可能由候选耗尽、单次或 session 超时等原因引起。SW 表示网络链路失败，随后仍可能命中 Cache API。**它不是统一的用户侧失败信号。** 超时边界见[超时与重试预算](./configuration.md#timeouts)。
-
-## 监听示例
-
-::: tip TypeScript
-库没有扩展 `WindowEventMap`，因此 `rf:*` 监听器的参数会被推断为 `Event`。在读取 `detail` 前请显式断言为 `CustomEvent`，如下例所示。
-:::
+\`rf:error\` 表示恢复会话结束且没有可用资源。Hybrid SW 在派发终态错误前会检查回退缓存。计时规则见[超时与重试预算](./configuration.md#timeouts)。
 
 ### 基础监听
 

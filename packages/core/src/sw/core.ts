@@ -1,13 +1,22 @@
 import type {
   ErrorEvent,
-  FallbackRule,
   FallbackEvent,
   ResourceFallbackManifest,
   RetryEvent,
   RuntimeConfig,
   SuccessEvent,
 } from '../types';
-import { createResolver, type Resolver } from '../runtime/resolver';
+import {
+  compileRuntimeConfig,
+  type PreparedRule,
+  type PreparedRuntimeConfig,
+} from '../internal/config';
+import {
+  beginAttempt,
+  createRecoveryState,
+  transitionAfterFailure,
+} from '../internal/recovery-engine';
+import { createCircuitBreaker, hostOf, type CircuitBreaker } from '../runtime/circuit';
 
 type SwEventType = 'retry' | 'fallback' | 'success' | 'error';
 type SwEvent = RetryEvent | FallbackEvent | SuccessEvent | ErrorEvent;
@@ -17,6 +26,7 @@ export interface SwRequestLike {
   method?: string;
   destination?: RequestDestination | '';
   referrer?: string;
+  signal?: AbortSignal;
 }
 
 export interface SwCacheOptions {
@@ -47,14 +57,20 @@ export interface FetchWithFallbackOptions {
   runtimeConfig?: Omit<RuntimeConfig, 'rules'>;
   cache: SwCacheOptions;
   fallbackOnOpaque?: boolean;
-  fetcher: (request: SwRequestLike) => Promise<Response>;
+  fetcher: (request: SwRequestLike, signal: AbortSignal) => Promise<Response>;
   caches?: CacheStorageLike;
   emit: (type: SwEventType, event: SwEvent) => void;
-  resolver?: Resolver;
+  policy?: SwRecoveryPolicy;
+  cacheScope?: string;
+  waitUntil?(work: Promise<unknown>): void;
 }
 
-export function createFallbackCacheName(manifest: ResourceFallbackManifest): string {
-  return 'resource-fallback-' + manifest.version;
+function cachePrefix(scope: string): string {
+  return 'resource-fallback-' + encodeURIComponent(new URL(scope, workerUrl()).pathname) + '-';
+}
+
+export function createFallbackCacheName(manifest: ResourceFallbackManifest, scope = '/'): string {
+  return cachePrefix(scope) + manifest.version;
 }
 
 export async function postSwEventToClient(
@@ -97,39 +113,48 @@ export interface ManifestLookupSets {
   cssReferrerUrls: Set<string>;
 }
 
-export function buildManifestLookupSets(manifest: ResourceFallbackManifest): ManifestLookupSets {
+export function buildManifestLookupSets(
+  manifest: ResourceFallbackManifest,
+  baseUrl = workerUrl(),
+): ManifestLookupSets {
   const swOwnedUrls = new Set<string>();
   const cssReferrerUrls = new Set<string>();
   for (const asset of manifest.assets) {
-    const url = stripHash(asset.url);
+    const url = lookupUrl(asset.url, baseUrl);
     if (asset.owner === 'sw') swOwnedUrls.add(url);
     if (asset.type === 'style') cssReferrerUrls.add(url);
   }
   return { swOwnedUrls, cssReferrerUrls };
 }
 
-const manifestLookupCache = new WeakMap<ResourceFallbackManifest, ManifestLookupSets>();
+const manifestLookupCache = new WeakMap<
+  ResourceFallbackManifest,
+  { baseUrl: string; sets: ManifestLookupSets }
+>();
 
-function getManifestLookup(manifest: ResourceFallbackManifest): ManifestLookupSets {
-  let sets = manifestLookupCache.get(manifest);
-  if (!sets) {
-    sets = buildManifestLookupSets(manifest);
-    manifestLookupCache.set(manifest, sets);
-  }
+function getManifestLookup(
+  manifest: ResourceFallbackManifest,
+  baseUrl: string,
+): ManifestLookupSets {
+  const cached = manifestLookupCache.get(manifest);
+  if (cached?.baseUrl === baseUrl) return cached.sets;
+  const sets = buildManifestLookupSets(manifest, baseUrl);
+  manifestLookupCache.set(manifest, { baseUrl, sets });
   return sets;
 }
 
 export function shouldHandleSwRequest(
   request: SwRequestLike,
   manifest: ResourceFallbackManifest,
-  options: { includeStyleImports: boolean },
+  options: { includeStyleImports: boolean; baseUrl?: string },
 ): boolean {
   if ((request.method || 'GET').toUpperCase() !== 'GET') return false;
   const destination = request.destination || '';
   if (destination === 'script' || destination === 'worker' || destination === 'sharedworker') {
     return false;
   }
-  const lookup = getManifestLookup(manifest);
+  const baseUrl = options.baseUrl ?? workerUrl();
+  const lookup = getManifestLookup(manifest, baseUrl);
   if (
     destination === 'image' ||
     destination === 'font' ||
@@ -137,123 +162,213 @@ export function shouldHandleSwRequest(
     destination === 'audio' ||
     destination === 'track'
   ) {
-    return lookup.swOwnedUrls.has(stripHash(request.url));
+    return lookup.swOwnedUrls.has(lookupUrl(request.url, baseUrl));
   }
   if (destination === 'style') {
     const referrer = request.referrer || '';
     return (
-      !!options.includeStyleImports && !!referrer && lookup.cssReferrerUrls.has(stripHash(referrer))
+      !!options.includeStyleImports &&
+      !!referrer &&
+      lookup.cssReferrerUrls.has(lookupUrl(referrer, baseUrl))
     );
   }
   return false;
 }
 
-export function createSwResolver(
+export interface SwRecoveryPolicy {
+  readonly config: PreparedRuntimeConfig;
+  circuitFor(rule: PreparedRule): CircuitBreaker;
+}
+
+export function createSwRecoveryPolicy(
   manifest: ResourceFallbackManifest,
   runtimeConfig?: Omit<RuntimeConfig, 'rules'>,
-): Resolver {
-  return createResolver({
+  baseUrl = workerUrl(),
+): SwRecoveryPolicy {
+  const config = compileRuntimeConfig({
     ...runtimeConfig,
-    rules: forceMemoryCircuit(manifest.rules),
-    defaults: {
-      ...runtimeConfig?.defaults,
-      circuit: {
-        ...runtimeConfig?.defaults?.circuit,
-        shareAcrossTabs: false,
-      },
-    },
+    rules: manifest.rules.map((rule) => ({
+      ...rule,
+      base: new URL(rule.base, baseUrl).href,
+      urls: rule.urls.map((url) => new URL(url, baseUrl).href),
+    })),
   });
+  const circuits = new Map<string, CircuitBreaker>();
+  return {
+    config,
+    circuitFor(rule) {
+      let circuit = circuits.get(rule.id);
+      if (!circuit) {
+        circuit = createCircuitBreaker({ ...rule.circuit, shareAcrossTabs: false });
+        circuits.set(rule.id, circuit);
+      }
+      return circuit;
+    },
+  };
 }
 
 export async function fetchWithFallback(
   request: SwRequestLike,
   options: FetchWithFallbackOptions,
 ): Promise<Response> {
-  const resolver = options.resolver ?? createSwResolver(options.manifest, options.runtimeConfig);
-  let currentRequest = request;
-  let attempt = 1;
-  let isFallback = false;
-  let usedFallback = false;
+  const policy = options.policy ?? createSwRecoveryPolicy(options.manifest, options.runtimeConfig);
+  const { rules, deadlines } = policy.config;
+  const rule = rules.find((candidate) => request.url.startsWith(candidate.base));
+  const circuit = rule && policy.circuitFor(rule);
+  let state = rule && createRecoveryState(rule, request.url);
   let lastError: unknown;
   let lastResponse: Response | undefined;
+  let terminalReason = rule ? 'rules-exhausted' : 'no-match';
+  let url = request.url;
+  const deadline = Date.now() + deadlines.sessionMs;
 
   for (;;) {
+    if (request.signal?.aborted) throw request.signal.reason;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      terminalReason = 'timeout';
+      break;
+    }
+    if (state) state = beginAttempt(state);
+    url = state?.currentUrl ?? request.url;
+    const currentRequest = url === request.url ? request : cloneRequestWithUrl(request, url);
+    let failureKind: 'http' | 'network' | 'timeout';
     try {
-      const response = await options.fetcher(currentRequest);
-      if (
-        isUsableNetworkResponse(response, currentRequest.url, options.fallbackOnOpaque === true)
-      ) {
-        resolver.recordSuccess(currentRequest.url);
-        // Initial successful loads are not recoveries, matching the page coordinator.
-        if (attempt > 1 || usedFallback) {
-          options.emit('success', { url: currentRequest.url, attempts: attempt });
+      const response = await fetchWithin(
+        currentRequest,
+        options.fetcher,
+        Math.min(deadlines.attemptMs, remaining),
+        request.signal,
+      );
+      if (isUsableNetworkResponse(response, url, options.fallbackOnOpaque === true)) {
+        circuit?.recordSuccess(hostOf(url));
+        if (state?.recovered) {
+          options.emit('success', { url, attempts: state.totalAttempts });
+          if (url !== request.url) {
+            const write = putFallbackCache(request, response, options);
+            if (options.waitUntil) options.waitUntil(write);
+            else await write;
+          }
         }
-        if (usedFallback) await putFallbackCache(request, response, options);
         return response;
       }
       lastResponse = response;
       lastError = new Error('HTTP ' + response.status);
-    } catch (err) {
-      lastError = err;
+      failureKind = 'http';
+    } catch (error) {
+      if (request.signal?.aborted) throw error;
+      lastError = error;
+      failureKind = error instanceof FetchTimeout ? 'timeout' : 'network';
     }
 
-    const result = resolver.resolve(currentRequest.url, attempt, isFallback);
-    if (result.kind === 'giveup') {
-      options.emit('error', { url: currentRequest.url, reason: result.reason });
-      const cached = await readFallbackCache(request, options);
-      if (cached) return cached;
-      if (lastResponse) return lastResponse;
-      throw lastError instanceof Error
-        ? lastError
-        : new Error(String(lastError || 'resource failed'));
-    }
+    if (failureKind === 'timeout') terminalReason = 'timeout';
+    else terminalReason = rule ? 'rules-exhausted' : 'no-match';
+    if (!rule || !state || !circuit) break;
+    if (state.attemptOnUrl >= rule.retry.max) circuit.recordFailure(hostOf(url));
 
-    if (result.kind === 'retry') {
-      options.emit('retry', { url: result.url, attempt: result.attempt });
-      attempt = result.attempt + 1;
+    const open = new Set(
+      rule.urls.map((candidate) => hostOf(candidate)).filter((host) => circuit.isOpen(host)),
+    );
+    const next = transitionAfterFailure(
+      state,
+      { kind: failureKind, error: lastError },
+      open,
+      rule,
+      Math.random,
+    );
+    const action = next.action;
+    if (action.kind !== 'retry' && action.kind !== 'fallback') break;
+    if (Date.now() + action.delay >= deadline) {
+      terminalReason = 'timeout';
+      break;
+    }
+    state = next.state;
+    if (action.kind === 'retry') {
+      options.emit('retry', { url: action.url, attempt: action.attempt });
     } else {
-      usedFallback = true;
-      isFallback = true;
-      attempt = 1;
       options.emit('fallback', {
-        from: result.from,
-        to: result.url,
+        from: action.from,
+        to: action.url,
         reason: 'retry-budget-exhausted',
       });
     }
-
-    if (result.delay > 0) await new Promise((resolve) => setTimeout(resolve, result.delay));
-    currentRequest = cloneRequestWithUrl(request, result.url);
+    if (action.delay > 0) await new Promise((resolve) => setTimeout(resolve, action.delay));
   }
+
+  const cached = await readFallbackCache(request, options);
+  if (cached) {
+    options.emit('success', {
+      url: request.url,
+      attempts: state?.totalAttempts ?? 1,
+      source: 'cache',
+    });
+    return cached;
+  }
+  options.emit('error', { url, reason: terminalReason });
+  if (lastResponse) return lastResponse;
+  throw lastError ?? new Error(terminalReason);
 }
 
 export async function cleanupOldFallbackCaches(
   caches: CacheStorageLike,
   manifest: ResourceFallbackManifest,
+  scope = '/',
+  retainedVersions: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   if (!caches.keys || !caches.delete) return;
-  const current = createFallbackCacheName(manifest);
+  const prefix = cachePrefix(scope);
   const keys = await caches.keys();
   await Promise.all(
     keys
-      .filter((key) => key.indexOf('resource-fallback-') === 0 && key !== current)
+      .filter((key) => {
+        const version = key.slice(prefix.length);
+        return (
+          key.startsWith(prefix) && version !== manifest.version && !retainedVersions.has(version)
+        );
+      })
       .map((key) => caches.delete!(key)),
   );
 }
 
-function forceMemoryCircuit(rules: FallbackRule[]): FallbackRule[] {
-  return rules.map((rule) => ({
-    ...rule,
-    circuit: {
-      ...rule.circuit,
-      shareAcrossTabs: false,
-    },
-  }));
+class FetchTimeout extends Error {}
+
+function fetchWithin(
+  request: SwRequestLike,
+  fetcher: FetchWithFallbackOptions['fetcher'],
+  timeout: number,
+  parent?: AbortSignal,
+): Promise<Response> {
+  const controller = new AbortController();
+  let stop!: (reason: unknown) => void;
+  const aborted = new Promise<never>((_resolve, reject) => {
+    stop = reject;
+  });
+  const onAbort = () => {
+    stop(parent?.reason);
+    controller.abort();
+  };
+  const timer = setTimeout(() => {
+    stop(new FetchTimeout('resource fetch timed out'));
+    controller.abort();
+  }, timeout);
+  parent?.addEventListener('abort', onAbort, { once: true });
+  const result = Promise.resolve().then(() => fetcher(request, controller.signal));
+  return Promise.race([result, aborted]).finally(() => {
+    clearTimeout(timer);
+    parent?.removeEventListener('abort', onAbort);
+  });
 }
 
-function stripHash(url: string): string {
-  const idx = url.indexOf('#');
-  return idx === -1 ? url : url.slice(0, idx);
+function workerUrl(): string {
+  return typeof location !== 'undefined' ? location.href : 'http://localhost/';
+}
+
+function lookupUrl(url: string, baseUrl: string): string {
+  try {
+    return new URL(url, baseUrl).href.split('#', 1)[0];
+  } catch {
+    return url;
+  }
 }
 
 function isUsableNetworkResponse(
@@ -281,9 +396,22 @@ async function putFallbackCache(
 ): Promise<void> {
   if (!options.cache.enabled || !options.caches) return;
   if (response.type === 'opaque' && !options.cache.cacheOpaque) return;
-  if (response.type !== 'opaque' && !response.ok) return;
-  const cache = await options.caches.open(createFallbackCacheName(options.manifest));
-  await cache.put(originalRequest, response.clone());
+  if (
+    response.status === 206 ||
+    response.headers
+      .get('vary')
+      ?.split(',')
+      .some((field) => field.trim() === '*')
+  )
+    return;
+  try {
+    const cache = await options.caches.open(
+      createFallbackCacheName(options.manifest, options.cacheScope),
+    );
+    await cache.put(originalRequest, response.clone());
+  } catch {
+    // Cache storage can be unavailable independently of a usable response.
+  }
 }
 
 async function readFallbackCache(
@@ -291,8 +419,14 @@ async function readFallbackCache(
   options: FetchWithFallbackOptions,
 ): Promise<Response | undefined> {
   if (!options.cache.enabled || !options.caches) return undefined;
-  const cache = await options.caches.open(createFallbackCacheName(options.manifest));
-  return cache.match(originalRequest);
+  try {
+    const cache = await options.caches.open(
+      createFallbackCacheName(options.manifest, options.cacheScope),
+    );
+    return await cache.match(originalRequest);
+  } catch {
+    return undefined;
+  }
 }
 
 function cloneRequestWithUrl(original: SwRequestLike, url: string): SwRequestLike {

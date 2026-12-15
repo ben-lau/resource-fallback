@@ -116,9 +116,9 @@ function terminal(state: RecoveryState, action: RecoveryAction): RecoveryTransit
 }
 
 function findCandidateIndex(rule: PreparedRule, url: string): number {
-  if (url.startsWith(rule.base)) return rule.urls.indexOf(rule.base);
-  let match = -1;
-  let matchLength = -1;
+  const matchesBase = url.startsWith(rule.base);
+  let match = matchesBase ? rule.urls.indexOf(rule.base) : -1;
+  let matchLength = matchesBase ? rule.base.length : -1;
   for (let i = 0; i < rule.urls.length; i++) {
     const candidate = rule.urls[i];
     if (url.startsWith(candidate) && candidate.length > matchLength) {

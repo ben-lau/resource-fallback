@@ -6,13 +6,13 @@ import type {
 import { normalizeServiceWorkerOptions } from '../service-worker';
 import {
   cleanupOldFallbackCaches,
-  createSwResolver,
+  createSwRecoveryPolicy,
+  type SwRecoveryPolicy,
   fetchWithFallback,
   postSwEventToClient,
   resolveSwResponseWithErrorBoundary,
   shouldHandleSwRequest,
 } from './core';
-import type { Resolver } from '../runtime/resolver';
 
 interface SwConfigMessage {
   type: 'RF_SW_CONFIG';
@@ -32,7 +32,7 @@ interface ServiceWorkerLike {
       includeUncontrolled?: boolean;
     }) => Promise<Array<{ postMessage: (message: unknown) => void }>>;
   };
-  registration?: unknown;
+  registration?: { scope: string };
 }
 
 interface ExtendableEventLike {
@@ -43,23 +43,22 @@ interface MessageEventLike extends ExtendableEventLike {
   data?: unknown;
 }
 
-interface FetchEventLike {
+interface FetchEventLike extends ExtendableEventLike {
   request: Request;
   clientId?: string;
   respondWith(response: Promise<Response>): void;
 }
 
 const sw = self as unknown as ServiceWorkerLike;
-const corsVerifiedHosts = new Set<string>();
 
 let manifest: ResourceFallbackManifest | null = null;
 let runtimeConfig: RuntimeConfig | null = null;
 let serviceWorkerOptions: NormalizedServiceWorkerOptions = normalizeServiceWorkerOptions(false);
-let sharedResolver: Resolver | null = null;
+let policy: SwRecoveryPolicy | undefined;
 
-function rebuildResolver(): void {
+function rebuildPolicy(): void {
   if (manifest && runtimeConfig) {
-    sharedResolver = createSwResolver(manifest, runtimeConfig);
+    policy = createSwRecoveryPolicy(manifest, runtimeConfig, sw.registration?.scope);
   }
 }
 
@@ -69,7 +68,7 @@ if (preload?.manifest && preload.runtimeConfig) {
   manifest = preload.manifest;
   runtimeConfig = preload.runtimeConfig;
   serviceWorkerOptions = preload.serviceWorker || normalizeServiceWorkerOptions(true);
-  rebuildResolver();
+  rebuildPolicy();
 }
 
 sw.addEventListener('install', (event: unknown) => {
@@ -85,6 +84,7 @@ sw.addEventListener('activate', (event: unknown) => {
         await cleanupOldFallbackCaches(
           caches as unknown as Parameters<typeof cleanupOldFallbackCaches>[0],
           manifest,
+          sw.registration?.scope,
         );
       }
       if (sw.clients?.claim) await sw.clients.claim();
@@ -99,13 +99,19 @@ sw.addEventListener('message', (event: unknown) => {
   manifest = data.manifest;
   runtimeConfig = data.runtimeConfig;
   serviceWorkerOptions = data.serviceWorker || normalizeServiceWorkerOptions(true);
-  rebuildResolver();
+  rebuildPolicy();
 });
 
 sw.addEventListener('fetch', (event: unknown) => {
   const ev = event as FetchEventLike;
   if (!manifest || !runtimeConfig || !serviceWorkerOptions.enabled) return;
-  if (!shouldHandleSwRequest(ev.request, manifest, serviceWorkerOptions)) return;
+  if (
+    !shouldHandleSwRequest(ev.request, manifest, {
+      includeStyleImports: serviceWorkerOptions.includeStyleImports,
+      baseUrl: sw.registration?.scope,
+    })
+  )
+    return;
 
   let emittedError = false;
   const emitEvent = (type: 'retry' | 'fallback' | 'success' | 'error', payload: unknown) => {
@@ -122,7 +128,9 @@ sw.addEventListener('fetch', (event: unknown) => {
   const response = fetchWithFallback(ev.request, {
     manifest,
     runtimeConfig,
-    resolver: sharedResolver ?? undefined,
+    policy,
+    cacheScope: sw.registration?.scope,
+    waitUntil: (work) => ev.waitUntil(work),
     cache: serviceWorkerOptions.cache,
     // HTTP error detection is handled by the cors-upgrade fetcher (cors mode
     // exposes real status codes). Core sees false so that an opaque response
@@ -132,22 +140,16 @@ sw.addEventListener('fetch', (event: unknown) => {
       typeof caches === 'undefined'
         ? undefined
         : (caches as unknown as Parameters<typeof fetchWithFallback>[1]['caches']),
-    fetcher: async (request) => {
+    fetcher: async (request, signal) => {
       const req = request as Request;
-      if (upgradeCors && req.mode === 'no-cors') {
-        const host = new URL(req.url).host;
-        if (corsVerifiedHosts.has(host)) {
-          return fetch(new Request(req, { mode: 'cors', credentials: 'omit' }));
-        }
+      if (upgradeCors && req.mode === 'no-cors' && new URL(req.url).origin !== location.origin) {
         try {
-          const res = await fetch(new Request(req, { mode: 'cors', credentials: 'omit' }));
-          corsVerifiedHosts.add(host);
-          return res;
-        } catch {
-          return fetch(req);
+          return await fetch(new Request(req, { mode: 'cors', credentials: 'omit' }), { signal });
+        } catch (error) {
+          if (signal.aborted) throw error;
         }
       }
-      return fetch(req);
+      return fetch(req, { signal });
     },
     emit: emitEvent,
   });

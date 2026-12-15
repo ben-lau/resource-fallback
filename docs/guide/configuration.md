@@ -59,9 +59,9 @@ Vite 的配置项 `base` 与 `FallbackRule.base` 同名：文中分别称为 Vit
 
 ## 超时与重试预算 {#timeouts}
 
-页面 Coordinator 当前使用固定的单次尝试 **30 秒**、恢复 session **120 秒**超时；尚未公开 `retry.timeout` 等配置。session 预算包含恢复期间的退避等待，可能在候选耗尽之前终止。计时从适配器进入 Coordinator 开始，Observer 之前的浏览器原始请求耗时不在这段预算内。
+\`timeouts.attemptMs\` 和 \`timeouts.sessionMs\` 适用于页面与 Hybrid SW，分别默认 **30,000 毫秒**和 **120,000 毫秒**。会话预算包含退避等待。Observer 在浏览器报告原始加载错误后开始计时。
 
-`retry.max` 是每个 URL 的重试次数，不包括首次请求。在无熔断、未超时且所有候选都失败的情况下，主地址和两个备用地址、`max: 1` 最多产生 `3 × (1 + 1) = 6` 次尝试。这是请求次数上界，不是等待时间保证。Hybrid SW 使用独立 resolver，不共享页面的固定 deadline。
+fetch 或样式表超时后，本次尝试会先取消，再按预算继续。仍可能在后台执行的脚本或原生动态导入超时后会结束本次恢复。模块求值异常交由应用处理。\`retry.max\` 表示每个 URL 可再尝试的次数。
 
 ## CircuitOptions：熔断配置 {#circuitoptions}
 

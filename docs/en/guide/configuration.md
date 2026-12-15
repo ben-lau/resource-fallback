@@ -57,11 +57,11 @@ Current page-side rule and circuit behavior is more specific than the public typ
 | `maxDelay`  | `number`  | `3000`  | Exponential backoff delay cap (ms) |
 | `jitter`    | `boolean` | `true`  | Add ±25% random jitter to delay    |
 
-## Timeouts and retry budgets {#timeouts}
+## Timeout and retry budgets {#timeouts}
 
-The page Coordinator currently uses fixed deadlines: **30 seconds per attempt** and **120 seconds per recovery session**. There is no public `retry.timeout` option. The session includes backoff waits and may end before candidates are exhausted. Timing begins when the adapter enters the Coordinator; the browser's original request before Observer recovery is outside this budget.
+\`timeouts.attemptMs\` and \`timeouts.sessionMs\` apply to both page recovery and Hybrid SW. The defaults are **30,000 ms** per attempt and **120,000 ms** per session, including backoff. Observer's session starts when the browser reports the original error.
 
-`retry.max` counts retries per URL, excluding its first attempt. With a primary plus two candidates and `max: 1`, at most `3 × (1 + 1) = 6` attempts occur if no host is circuit-open and no deadline expires. This bounds request count, not end-to-end latency. Hybrid SW uses its own resolver and does not share these page deadlines.
+After a fetch or stylesheet timeout, the runtime cancels the attempt before continuing. A timeout stops recovery for imports and script loaders that can still execute later. Native module evaluation errors are returned to the application. \`retry.max\` gives the additional attempts per URL.
 
 ## CircuitOptions: circuit breakers {#circuitoptions}
 

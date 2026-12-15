@@ -34,22 +34,11 @@ Page-side adapters (Observer, Vite, Webpack, SystemJS) hand failures to the Reco
 
 ### rf:success: success and attempts {#rf-success}
 
-| Producer         | Current meaning of `attempts`                                 | Primary fails twice, backup succeeds first try |
-| ---------------- | ------------------------------------------------------------- | ---------------------------------------------- |
-| Page Coordinator | Total attempts in the recovery, including the initial failure | `3`                                            |
-| Hybrid SW        | Attempts on the final URL, reset after every candidate switch | `1`                                            |
-
-Both report network success after recovery. The home replay uses the page-side count.
+Page recovery and Hybrid SW count the total attempts, including the original request. A cache hit includes \`source: 'cache'\`. A healthy initial request emits no recovery success event.
 
 ### rf:error: terminal failure and cached recovery {#rf-error}
 
-Page events indicate terminal recovery, including candidate exhaustion or attempt/session deadlines. SW events indicate network failure and may still be followed by a Cache API hit. **This is not a universal user-visible failure signal.** See [Timeouts and retry budgets](./configuration.md#timeouts).
-
-## DOM listener examples
-
-::: tip TypeScript
-The package does not augment `WindowEventMap`, so an `rf:*` listener parameter is inferred as `Event`. Cast it to `CustomEvent` before reading `detail`, as in the examples below.
-:::
+This event means the recovery session ended without a usable resource. Hybrid SW checks the fallback cache before emitting the terminal error. See [timeout and retry budgets](./configuration.md#timeouts).
 
 ### Basic logging
 

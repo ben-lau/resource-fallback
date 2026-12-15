@@ -74,11 +74,15 @@ export function compileRuntimeConfig(input: RuntimeConfig): PreparedRuntimeConfi
   if (sri !== 'strip' && sri !== 'keep' && sri !== 'strict') {
     throw configError(`sri must be one of "strip", "keep", or "strict"`);
   }
+  const attemptMs = input.timeouts?.attemptMs ?? INTERNAL_DEADLINES.attemptMs;
+  const sessionMs = input.timeouts?.sessionMs ?? INTERNAL_DEADLINES.sessionMs;
+  assertTimerDuration(attemptMs, 'timeouts.attemptMs');
+  assertTimerDuration(sessionMs, 'timeouts.sessionMs');
 
   return deepFreeze({
     rules: prepared,
     sri,
-    deadlines: { ...INTERNAL_DEADLINES },
+    deadlines: { attemptMs, sessionMs },
   });
 }
 
@@ -151,6 +155,11 @@ function assertFiniteNonNegative(value: number, path: string): void {
   if (!Number.isFinite(value) || value < 0) {
     throw configError(`${path} must be a finite non-negative number`);
   }
+}
+
+function assertTimerDuration(value: number, path: string): void {
+  assertPositiveInteger(value, path);
+  if (value > 0x7fffffff) throw configError(`${path} exceeds the maximum timer duration`);
 }
 
 function configError(message: string): Error {

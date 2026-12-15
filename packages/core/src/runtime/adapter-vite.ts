@@ -120,7 +120,9 @@ export function installViteAdapter(deps: ViteAdapterDeps): { dispose(): void } {
     const rule = matchRecoveryRule(deps.config, builtUrl);
     if (!rule) return nativeImport();
     const recoveryTransport = createViteTransport(importer, nativeImport);
-    if (isSameUrl(builtUrl, url)) return load(builtUrl, nativeImport, recoveryTransport, rule.id);
+    if (isSameUrl(builtUrl, url)) {
+      return load(builtUrl, nativeImport, recoveryTransport, rule.id, rule.urls.indexOf(rule.base));
+    }
 
     const suffix = builtUrl.slice(rule.base.length);
     const candidates = rule.urls.map((prefix) => prefix + suffix);
