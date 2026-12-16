@@ -1,4 +1,4 @@
-import { hostOf } from '../runtime/circuit';
+import { hostOf, type CircuitHealth } from '../runtime/circuit';
 import type { EventBus } from '../runtime/hooks';
 import type { PreparedRuntimeConfig, PreparedRule } from './config';
 import { createInFlightRegistry, type InFlightSession } from './inflight-registry';
@@ -43,10 +43,7 @@ export interface RecoveryRequest<T> {
   readonly transport: RecoveryTransport<T>;
 }
 
-export interface CircuitRegistry {
-  isOpen(host: string): boolean;
-  recordFailure(host: string): void;
-  recordSuccess(host: string): void;
+export interface CircuitRegistry extends CircuitHealth {
   dispose?(): void;
 }
 
@@ -54,6 +51,7 @@ export interface CoordinatorDeps {
   readonly config: PreparedRuntimeConfig;
   readonly bus?: EventBus;
   readonly circuit?: CircuitRegistry;
+  readonly circuitFor?: (rule: PreparedRule) => CircuitHealth;
   readonly attemptTimeoutMs?: number;
   readonly sessionTimeoutMs?: number;
   readonly random?: () => number;
@@ -98,7 +96,7 @@ export function createRecoveryCoordinator(deps: CoordinatorDeps): RecoveryCoordi
         createSession(request, {
           config: deps.config,
           bus,
-          circuit,
+          circuitFor: deps.circuitFor ?? (() => circuit),
           attemptTimeoutMs,
           sessionTimeoutMs,
           random,
@@ -123,17 +121,10 @@ export function recoveryKey(owner: RecoveryOwner, logicalKey: string): string {
   return `${owner}\0${logicalKey}`;
 }
 
-let sessionSequence = 0;
-
-function nextSessionId(): string {
-  sessionSequence += 1;
-  return `recovery-${sessionSequence}`;
-}
-
 interface SessionDeps {
   readonly config: PreparedRuntimeConfig;
   readonly bus: EventBus;
-  readonly circuit: CircuitRegistry;
+  readonly circuitFor: (rule: PreparedRule) => CircuitHealth;
   readonly attemptTimeoutMs: number;
   readonly sessionTimeoutMs: number;
   readonly random: () => number;
@@ -153,27 +144,8 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
   let cancelDelay: (() => void) | null = null;
   let currentUrl = request.initialUrl;
   let state: RecoveryState | undefined;
-  const sessionId = nextSessionId();
-  let errorEmitted = false;
-  let successEmitted = false;
-
-  const emitErrorOnce = (reason: unknown) => {
-    if (errorEmitted) return;
-    errorEmitted = true;
-    deps.bus.transition(sessionId, {
-      type: 'error',
-      event: { url: currentUrl, reason },
-    });
-  };
-
-  const emitSuccessOnce = (attempts: number) => {
-    if (successEmitted) return;
-    successEmitted = true;
-    deps.bus.transition(sessionId, {
-      type: 'success',
-      event: { url: currentUrl, attempts },
-    });
-  };
+  let circuit: CircuitHealth;
+  const session = {};
 
   const finishReject = (failure: AttemptFailure, emitError: boolean) => {
     if (settled) return;
@@ -190,19 +162,24 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
     cancelAttempt = null;
     cancelDelay?.();
     cancelDelay = null;
-    if (emitError && failure.kind !== 'aborted') emitErrorOnce(failure);
-    deps.bus.close(sessionId);
+    if (emitError && failure.kind !== 'aborted') {
+      deps.bus.transition(session, { type: 'error', event: { url: currentUrl, reason: failure } });
+    }
+    deps.bus.close(session);
     rejectOuter(rejection);
   };
 
-  const finishResolve = (value: T) => {
+  const finishResolve = (value: T, recovered: boolean, attempts: number) => {
     if (settled) return;
     settled = true;
     if (sessionTimer) clearTimeout(sessionTimer);
     sessionTimer = undefined;
     cancelDelay?.();
     cancelDelay = null;
-    deps.bus.close(sessionId);
+    if (recovered) {
+      deps.bus.transition(session, { type: 'success', event: { url: currentUrl, attempts } });
+    }
+    deps.bus.close(session);
     resolveOuter(value);
   };
 
@@ -217,6 +194,7 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
       return;
     }
 
+    circuit = deps.circuitFor(rule);
     state = createRecoveryState(rule, request.initialUrl, request.initialCandidateIndex);
     sessionTimer = setTimeout(() => finishReject({ kind: 'timeout' }, true), deps.sessionTimeoutMs);
     void start(rule);
@@ -244,12 +222,10 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
       if (settled || !state) return;
 
       if (result.ok) {
-        const wasRecovered = state.recovered;
         const transition = transitionAfterSuccess(state);
         state = transition.state;
-        deps.circuit.recordSuccess(hostOf(currentUrl));
-        if (wasRecovered) emitSuccessOnce(state.totalAttempts);
-        finishResolve(result.value);
+        circuit.recordSuccess(hostOf(currentUrl));
+        finishResolve(result.value, state.recovered, state.totalAttempts);
         return;
       }
 
@@ -269,19 +245,19 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
     }
     const exhausted = state.attemptOnUrl + 1 > ruleForSession.retry.max;
     if (exhausted && failure.kind !== 'execution' && failure.kind !== 'aborted') {
-      deps.circuit.recordFailure(hostOf(currentUrl));
+      circuit.recordFailure(hostOf(currentUrl));
     }
     const transition = transitionAfterFailure(
       state,
       failure,
-      openHosts(ruleForSession, deps.circuit),
+      openHosts(ruleForSession, circuit),
       ruleForSession,
       deps.random,
     );
     state = transition.state;
 
     if (transition.action.kind === 'retry') {
-      deps.bus.transition(sessionId, {
+      deps.bus.transition(session, {
         type: 'retry',
         event: {
           url: transition.action.url,
@@ -294,7 +270,7 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
 
     if (transition.action.kind === 'fallback') {
       currentUrl = transition.action.url;
-      deps.bus.transition(sessionId, {
+      deps.bus.transition(session, {
         type: 'fallback',
         event: {
           from: transition.action.from,
@@ -308,8 +284,7 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
 
     if (transition.action.kind === 'error') {
       currentUrl = state.currentUrl;
-      emitErrorOnce(transition.action.failure);
-      finishReject(transition.action.failure, false);
+      finishReject(transition.action.failure, true);
       return false;
     }
 
@@ -392,7 +367,7 @@ export function matchRecoveryRule(
   return config.rules.find((rule) => url.startsWith(rule.base));
 }
 
-function openHosts(rule: PreparedRule, circuit: CircuitRegistry): ReadonlySet<string> {
+function openHosts(rule: PreparedRule, circuit: CircuitHealth): ReadonlySet<string> {
   const hosts = new Set<string>();
   for (const url of rule.urls) {
     const host = hostOf(url);

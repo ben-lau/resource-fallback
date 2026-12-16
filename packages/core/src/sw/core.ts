@@ -16,7 +16,12 @@ import {
   createRecoveryState,
   transitionAfterFailure,
 } from '../internal/recovery-engine';
-import { createCircuitBreaker, hostOf, type CircuitBreaker } from '../runtime/circuit';
+import {
+  createMemoryCircuit,
+  createRuleCircuits,
+  hostOf,
+  type CircuitHealth,
+} from '../runtime/circuit';
 
 type SwEventType = 'retry' | 'fallback' | 'success' | 'error';
 type SwEvent = RetryEvent | FallbackEvent | SuccessEvent | ErrorEvent;
@@ -177,7 +182,7 @@ export function shouldHandleSwRequest(
 
 export interface SwRecoveryPolicy {
   readonly config: PreparedRuntimeConfig;
-  circuitFor(rule: PreparedRule): CircuitBreaker;
+  circuitFor(rule: PreparedRule): CircuitHealth;
 }
 
 export function createSwRecoveryPolicy(
@@ -193,17 +198,9 @@ export function createSwRecoveryPolicy(
       urls: rule.urls.map((url) => new URL(url, baseUrl).href),
     })),
   });
-  const circuits = new Map<string, CircuitBreaker>();
   return {
     config,
-    circuitFor(rule) {
-      let circuit = circuits.get(rule.id);
-      if (!circuit) {
-        circuit = createCircuitBreaker({ ...rule.circuit, shareAcrossTabs: false });
-        circuits.set(rule.id, circuit);
-      }
-      return circuit;
-    },
+    circuitFor: createRuleCircuits(createMemoryCircuit).forRule,
   };
 }
 

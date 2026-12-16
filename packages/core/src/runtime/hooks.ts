@@ -15,13 +15,14 @@ export type RecoveryEvent =
   | { type: 'error'; event: ErrorEvent };
 
 export interface EventBus extends HookBus {
-  transition(sessionId: string, event: RecoveryEvent): void;
-  close(sessionId: string): void;
+  transition(session: object, event: RecoveryEvent): void;
+  close(session: object): void;
   dispose(): void;
 }
 
 export function createHookBus(hooks: RuntimeHooks | undefined, log: Logger): EventBus {
-  const sessions = new Map<string, { terminal: boolean }>();
+  const closed = new WeakSet<object>();
+  let disposed = false;
   const safeCall = <T>(fn: ((e: T) => void) | undefined, e: T, name: string) => {
     if (!fn) return;
     try {
@@ -65,27 +66,21 @@ export function createHookBus(hooks: RuntimeHooks | undefined, log: Logger): Eve
       dispatch('rf:error', e);
       safeCall(hooks?.onError, e, 'onError');
     },
-    transition(sessionId, event) {
-      const session = sessions.get(sessionId) || { terminal: false };
-      sessions.set(sessionId, session);
-      if (session.terminal) return;
+    transition(session, event) {
+      if (disposed || closed.has(session)) return;
       if (event.type === 'retry') bus.emitRetry(event.event);
       else if (event.type === 'fallback') bus.emitFallback(event.event);
-      else if (event.type === 'success') {
-        session.terminal = true;
-        bus.emitSuccess(event.event);
-      } else {
-        session.terminal = true;
-        bus.emitError(event.event);
+      else {
+        closed.add(session);
+        if (event.type === 'success') bus.emitSuccess(event.event);
+        else bus.emitError(event.event);
       }
     },
-    close(sessionId) {
-      const session = sessions.get(sessionId) || { terminal: false };
-      session.terminal = true;
-      sessions.set(sessionId, session);
+    close(session) {
+      closed.add(session);
     },
     dispose() {
-      sessions.clear();
+      disposed = true;
     },
   };
 

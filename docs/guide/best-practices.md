@@ -41,7 +41,7 @@ Vite 项目的 rule `base` 必须对齐 Vite `base`；Webpack 项目的 rule `ba
 - 编译阶段会按 `base` 长度降序排序规则，较长前缀优先匹配
 - `window.__RF__.url(filename)` 只会使用**第一条已编译规则**的 `base` 构造首轮 URL，不感知熔断状态
 - 页面侧一次 recovery session 会先按首轮 URL 选中一条规则，再沿该规则自己的 `urls` 候选链继续 retry / fallback
-- 页面 runtime 当前只初始化一个 circuit registry，并使用第一条已编译规则的 circuit 选项；“每条规则独立页面熔断器”尚未实现
+- 未设置 `FallbackRule.circuit` 的规则按 host 共享 `defaults.circuit` 的状态。设置该字段后，规则按自身 `base` 隔离状态，并继承未覆盖的默认选项。
 
 ## 调试技巧
 

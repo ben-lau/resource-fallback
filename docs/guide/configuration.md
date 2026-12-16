@@ -46,7 +46,7 @@ Vite 的配置项 `base` 与 `FallbackRule.base` 同名：文中分别称为 Vit
 
 - `window.__RF__.url(filename)` 使用第一条已编译规则的 `base` 构造首轮 URL，不感知熔断状态；
 - 一次恢复会先根据初始 URL 选中一条规则，再沿该规则的有序 `urls` 候选继续 retry / fallback；
-- 页面 runtime 当前只有一个 circuit registry，使用第一条已编译规则的 circuit 选项初始化；`FallbackRule.circuit` 仍是公开类型，但页面侧“每条规则独立熔断器”尚未实现。
+- 未设置 `FallbackRule.circuit` 的规则按 host 共享 `defaults.circuit` 的状态。设置该字段后，规则按自身 `base` 隔离状态，并继承未覆盖的默认选项。
 
 ## RetryOptions：重试配置 {#retryoptions}
 

@@ -12,7 +12,7 @@ import { installSystemJSAdapter } from './adapter-systemjs';
 import { installViteAdapter } from './adapter-vite';
 import { createWebpackRecovery, installWebpackAdapter } from './adapter-webpack';
 import { installSwAdapter } from './adapter-sw';
-import { createCircuitRegistry, mergeCircuit } from './circuit';
+import { createCircuitBreaker, createRuleCircuits } from './circuit';
 import { createHookBus } from './hooks';
 import { isDisabled } from './kill-switch';
 import { createLogger } from './logger';
@@ -99,15 +99,16 @@ export function install(config: InstallOptions): void {
   const log = createLogger(config.debug);
   const bus = createHookBus(config.hooks, log);
   const ownership = createOwnershipRegistry();
-  const circuitOptions = prepared.rules[0]
-    ? { ...prepared.rules[0].circuit }
-    : mergeCircuit(config.defaults?.circuit, undefined);
-  const circuit = createCircuitRegistry(circuitOptions);
+  const circuits = createRuleCircuits(createCircuitBreaker);
   const coordinator = createRecoveryCoordinator({
     config: prepared,
     bus,
-    circuit,
+    circuitFor: circuits.forRule,
   });
+  const disposeCircuits = () => {
+    for (const circuit of circuits.circuits.values()) circuit.dispose();
+    circuits.circuits.clear();
+  };
   const canRecover = (url: string) => !!matchRecoveryRule(prepared, url);
   const loadWebpack = createWebpackRecovery({ coordinator, ownership, canRecover });
   const internal: RuntimeBridge = {
@@ -160,6 +161,7 @@ export function install(config: InstallOptions): void {
       if (g.internal === internal) delete g.internal;
     });
     lifecycle.add(() => bus.dispose());
+    lifecycle.add(disposeCircuits);
     lifecycle.add(() => ownership.dispose());
     lifecycle.add(() => swCtl.dispose());
     lifecycle.add(() => systemJsCtl.dispose());
@@ -180,6 +182,7 @@ export function install(config: InstallOptions): void {
   } catch (error) {
     for (let i = controls.length - 1; i >= 0; i--) controls[i].dispose();
     coordinator.dispose();
+    disposeCircuits();
     ownership.dispose();
     bus.dispose();
     throw error;

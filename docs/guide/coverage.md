@@ -38,7 +38,7 @@ SW 的注册、安装、激活和接管是异步的，第一次打开页面时�
 - Vite 完整动态导入恢复以 build/preview 为验证环境；`enableDev: true` 只开启 dev 中可观察的脚本和样式错误。
 - 同步 classic script 失败后替换节点，无法保证与后续脚本的原始执行顺序，也不会撤销已产生的副作用。
 - 跨源字体、模块和 SW 请求继续受 CORS、CSP、MIME、SRI 约束。opaque 响应的实际 HTTP 状态不可读，见 [Hybrid SW](./service-worker.md#fallbackonopaque)。
-- 页面侧当前共享一个 circuit registry；每条规则的独立页面熔断器尚未实现。多规则的 URL 构造限制见[配置参考](./configuration.md#fallbackrule)。
+- 可以通过 `FallbackRule.circuit` 为单条规则设置独立熔断器。多规则的 URL 构造限制见[配置参考](./configuration.md#fallbackrule)。
 
 ## 下一步
 

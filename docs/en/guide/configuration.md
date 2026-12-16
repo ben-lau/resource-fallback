@@ -46,7 +46,7 @@ Current page-side rule and circuit behavior is more specific than the public typ
 
 - `window.__RF__.url(filename)` builds the initial URL from the first compiled rule's `base`; it is not circuit-aware;
 - a recovery session first selects one rule from the initial URL, then walks that rule's ordered `urls` candidates;
-- the page runtime currently has one circuit registry, initialized from the first compiled rule's circuit options. `FallbackRule.circuit` remains public, but independent per-rule page circuits are not implemented yet.
+- Rules without a `FallbackRule.circuit` override share host state under `defaults.circuit`. A rule with that field stores state separately under its own `base` and inherits any unspecified options.
 
 ## RetryOptions: retries {#retryoptions}
 

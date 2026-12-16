@@ -22,15 +22,15 @@ pnpm up -D @resource-fallback/webpack-plugin
 
 ## Current behavior and older assumptions {#behavior}
 
-| Older assumption or usage                      | Current migration                                                       |
-| ---------------------------------------------- | ----------------------------------------------------------------------- |
-| RegExp / function rule matching                | Use a string `base` aligned with the build prefix                       |
-| Branch on page reason strings                  | Use retry/fallback events to establish recovery; page reason is unknown |
-| Independent per-rule page circuit breakers     | Page creates one registry from the first compiled rule                  |
-| `__RF__.url()` skips open hosts                | It only constructs the initial URL from the first compiled rule         |
-| Build-config hooks survive serialization       | Use DOM events; live hooks only in the first manual install             |
-| Page and SW attempts both count total requests | Apply the separate [event definitions](./runtime-events.md#rf-success)  |
-| Every first-try success emits success          | Only network success after retry/fallback emits it                      |
+| Older assumption or usage                         | Current migration                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| RegExp / function rule matching                   | Use a string `base` aligned with the build prefix                                          |
+| Branch on page reason strings                     | Use retry/fallback events to establish recovery; page reason is unknown                    |
+| Circuit options came from the first compiled rule | Move shared settings to `defaults.circuit` and override a rule with `FallbackRule.circuit` |
+| `__RF__.url()` skips open hosts                   | It only constructs the initial URL from the first compiled rule                            |
+| Build-config hooks survive serialization          | Use DOM events; live hooks only in the first manual install                                |
+| Page and SW attempts both count total requests    | Apply the separate [event definitions](./runtime-events.md#rf-success)                     |
+| Every first-try success emits success             | Only network success after retry/fallback emits it                                         |
 
 Historical changelog entries describe their releases. Use matching-version guides/source when diagnosing current behavior.
 

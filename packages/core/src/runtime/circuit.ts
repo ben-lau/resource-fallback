@@ -1,4 +1,5 @@
 import type { CircuitOptions } from '../types';
+import type { PreparedRule } from '../internal/config';
 import { pick } from './utils';
 
 export const CIRCUIT_DEFAULTS: Required<CircuitOptions> = {
@@ -15,18 +16,16 @@ interface HostState {
   openedAt: number;
 }
 
-interface StoredHostState extends HostState {
-  /** Epoch ms when this entry was written. Used for TTL eviction. */
-  updatedAt: number;
-}
-
 type StateMap = Record<string, HostState>;
-type StoredStateMap = Record<string, StoredHostState>;
+type StoredStateMap = Record<string, HostState & { updatedAt?: number }>;
 
-export interface CircuitBreaker {
+export interface CircuitHealth {
   isOpen(host: string): boolean;
   recordFailure(host: string): void;
   recordSuccess(host: string): void;
+}
+
+export interface CircuitBreaker extends CircuitHealth {
   snapshot(): StateMap;
   dispose(): void;
 }
@@ -57,120 +56,119 @@ export function hostOf(url: string): string {
   }
 }
 
-export function createCircuitBreaker(opts: Required<CircuitOptions>): CircuitBreaker {
-  const memory: StateMap = {};
-  let onStorage: ((e: StorageEvent) => void) | null = null;
-
-  function now(): number {
-    return Date.now();
-  }
-
-  function load(): StateMap {
-    if (!opts.shareAcrossTabs) return memory;
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return memory;
-      const parsed = JSON.parse(raw) as StoredStateMap;
-      const cutoff = now() - opts.storageTtl;
-      Object.keys(parsed).forEach((k) => {
-        const entry = parsed[k];
-        if (entry.updatedAt && entry.updatedAt < cutoff) return;
-        memory[k] = { fails: entry.fails, openedAt: entry.openedAt };
-      });
-      return memory;
-    } catch {
-      return memory;
-    }
-  }
-
-  function save(): void {
-    if (!opts.shareAcrossTabs) return;
-    try {
-      const stored: StoredStateMap = {};
-      const cleared = new Set<string>();
-      const ts = now();
-      const cutoff = ts - opts.storageTtl;
-      Object.keys(memory).forEach((k) => {
-        const s = memory[k];
-        if (s.fails === 0 && s.openedAt === 0) {
-          cleared.add(k);
-          return;
-        }
-        stored[k] = { fails: s.fails, openedAt: s.openedAt, updatedAt: ts };
-      });
-      const existing = readRaw();
-      if (existing) {
-        Object.keys(existing).forEach((k) => {
-          if (stored[k] || cleared.has(k)) return;
-          if (existing[k].updatedAt && existing[k].updatedAt < cutoff) return;
-          stored[k] = existing[k];
-        });
-      }
-      if (Object.keys(stored).length === 0) {
-        localStorage.removeItem(STORAGE_KEY);
-      } else {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-      }
-    } catch {
-      /* quota exceeded or storage unavailable */
-    }
-  }
-
-  function readRaw(): StoredStateMap | null {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as StoredStateMap) : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function getState(host: string): HostState {
-    load();
-    return memory[host] || { fails: 0, openedAt: 0 };
-  }
-
-  if (opts.shareAcrossTabs && typeof window !== 'undefined') {
-    onStorage = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY) return;
-      load();
-    };
-    window.addEventListener('storage', onStorage);
-  }
-
+function createHealth(
+  opts: Required<CircuitOptions>,
+  read: () => StoredStateMap,
+  save: () => void,
+): CircuitHealth {
   return {
     isOpen(host) {
-      const s = getState(host);
-      if (!s.openedAt) return false;
-      if (now() - s.openedAt >= opts.cooldown) {
-        memory[host] = { fails: 0, openedAt: 0 };
-        save();
-        return false;
-      }
-      return true;
+      const states = read();
+      const openedAt = states[host]?.openedAt;
+      if (!openedAt) return false;
+      if (Date.now() - openedAt < opts.cooldown) return true;
+      delete states[host];
+      save();
+      return false;
     },
     recordFailure(host) {
-      const s = getState(host);
-      const fails = s.fails + 1;
-      const openedAt = fails >= opts.threshold ? now() : s.openedAt;
-      memory[host] = { fails, openedAt };
+      const states = read();
+      const previous = states[host];
+      const now = Date.now();
+      const cooled = previous?.openedAt && now - previous.openedAt >= opts.cooldown;
+      const fails = (cooled ? 0 : (previous?.fails ?? 0)) + 1;
+      states[host] = { fails, openedAt: fails >= opts.threshold ? now : 0, updatedAt: now };
       save();
     },
     recordSuccess(host) {
-      if (!memory[host]) return;
-      memory[host] = { fails: 0, openedAt: 0 };
+      const states = read();
+      if (!states[host]) return;
+      delete states[host];
       save();
     },
+  };
+}
+
+export function createMemoryCircuit(opts: Required<CircuitOptions>): CircuitHealth {
+  const states: StoredStateMap = Object.create(null);
+  return createHealth(
+    opts,
+    () => states,
+    () => {},
+  );
+}
+
+export function createCircuitBreaker(
+  opts: Required<CircuitOptions>,
+  key = STORAGE_KEY,
+): CircuitBreaker {
+  let memory: StoredStateMap = Object.create(null);
+  let sharing = opts.shareAcrossTabs;
+
+  function load(): StoredStateMap {
+    if (!sharing) return memory;
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) ?? 'null') as StoredStateMap | null;
+      const current: StoredStateMap = Object.create(null);
+      const cutoff = Date.now() - opts.storageTtl;
+      for (const [host, state] of Object.entries(stored ?? {})) {
+        if (
+          state &&
+          Number.isInteger(state.fails) &&
+          state.fails > 0 &&
+          Number.isFinite(state.openedAt) &&
+          (state.updatedAt === undefined || state.updatedAt >= cutoff)
+        ) {
+          current[host] = state;
+        }
+      }
+      memory = current;
+    } catch {
+      // Shared storage is optional. Keep the last usable state in memory.
+      sharing = false;
+    }
+    return memory;
+  }
+
+  function save(): void {
+    if (!sharing) return;
+    try {
+      if (Object.keys(memory).length) localStorage.setItem(key, JSON.stringify(memory));
+      else localStorage.removeItem(key);
+    } catch {
+      sharing = false;
+    }
+  }
+
+  return {
+    ...createHealth(opts, load, save),
     snapshot() {
-      load();
-      return JSON.parse(JSON.stringify(memory));
+      return Object.fromEntries(
+        Object.entries(load()).map(([host, { fails, openedAt }]) => [host, { fails, openedAt }]),
+      );
     },
     dispose() {
-      if (onStorage && typeof window !== 'undefined') {
-        window.removeEventListener('storage', onStorage);
-        onStorage = null;
-      }
+      sharing = false;
+      memory = Object.create(null);
     },
+  };
+}
+
+export function createRuleCircuits<T extends CircuitHealth>(
+  create: (options: Required<CircuitOptions>, key: string) => T,
+) {
+  const circuits = new Map<string, T>();
+  return {
+    forRule(rule: PreparedRule): T {
+      const key = rule.isolatedCircuit ? `${STORAGE_KEY}:${rule.base}` : STORAGE_KEY;
+      let circuit = circuits.get(key);
+      if (!circuit) {
+        circuit = create(rule.circuit, key);
+        circuits.set(key, circuit);
+      }
+      return circuit;
+    },
+    circuits,
   };
 }
 

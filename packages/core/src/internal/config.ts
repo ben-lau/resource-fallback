@@ -26,6 +26,7 @@ export interface PreparedRule {
   readonly urls: readonly string[];
   readonly retry: Readonly<Required<RetryOptions>>;
   readonly circuit: Readonly<Required<CircuitOptions>>;
+  readonly isolatedCircuit: boolean;
 }
 
 export interface PreparedRuntimeConfig {
@@ -65,6 +66,7 @@ export function compileRuntimeConfig(input: RuntimeConfig): PreparedRuntimeConfi
       urls,
       retry,
       circuit,
+      isolatedCircuit: !!normalized.circuit,
     } satisfies PreparedRule;
   });
 

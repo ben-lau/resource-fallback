@@ -38,7 +38,7 @@ If entry candidates all fail, React/Vue has not booted. Register [entry degradat
 - Verify full Vite dynamic-import recovery in build/preview. `enableDev: true` only enables observable script/style failures in dev.
 - Replacing a failed synchronous classic script cannot guarantee its original ordering relative to later scripts or undo side effects.
 - Cross-origin fonts, modules, and SW requests remain subject to CORS, CSP, MIME, and SRI. Opaque HTTP status is unreadable; see [Hybrid SW](./service-worker.md#opaque-responses).
-- The page currently shares one circuit registry. Independent per-rule page circuits are not implemented. See [Configuration](./configuration.md#fallbackrule) for multi-rule URL construction constraints.
+- Set `FallbackRule.circuit` to give an individual rule its own circuit breaker. See [Configuration](./configuration.md#fallbackrule) for multi-rule URL construction constraints.
 
 ## Next steps
 

@@ -86,7 +86,7 @@ Core runtime and build utilities:
 
 - **RecoveryCoordinator** — the page-side decision engine for rule selection, retry/fallback, deadlines, cancellation, and events
 - **Retry** — exponential backoff + jitter
-- **Circuit Registry** — per-host circuit state; the page runtime currently uses a single registry with optional localStorage cross-tab sharing
+- **Circuit Registry** — per-host circuit state with optional cross-tab sharing via localStorage
 - **Observer** — listens for `<script>` / `<link>` error events
 - **Adapters** — Vite / Webpack / SystemJS / SW adapters; they provide transport and ownership admission
 - **buildInjectedTags()** — generates HTML injection tags
@@ -100,11 +100,11 @@ Vite build integration — see [Vite Integration](../guide/vite.md):
 - dynamic `import()` wrapping
 - Optional Hybrid SW asset generation
 
-Three current page-runtime limits are worth calling out:
+Page runtime rules and state
 
 - `window.__RF__.url(filename)` always builds the initial URL from the first compiled rule's `base`; it does not skip circuit-open hosts;
 - rules are compiled with longer `base` prefixes first, and once recovery starts the RecoveryCoordinator picks one rule from the initial URL and walks that rule's ordered candidates;
-- the page runtime currently initializes one circuit registry rather than one per rule.
+- Rules without a `FallbackRule.circuit` override share host state under `defaults.circuit`. A rule with that field stores state separately under its own `base` and inherits any unspecified options.
 
 ### @resource-fallback/webpack-plugin
 

@@ -216,7 +216,7 @@ module.exports = {
 
 - `window.__RF__.url(filename)` 只使用第一条已编译规则的 `base` 构造首轮 URL，不感知熔断状态；
 - 一次恢复会先根据初始 URL 选中一条规则，再沿该规则的有序候选继续 retry / fallback；
-- 页面 runtime 当前只创建一个 circuit registry，并使用第一条已编译规则的 circuit 选项初始化；`FallbackRule.circuit` 类型仍保留，但“每条规则独立页面熔断器”尚未实现。
+- 未设置 `FallbackRule.circuit` 的规则按 host 共享 `defaults.circuit` 的状态。设置该字段后，规则按自身 `base` 隔离状态，并继承未覆盖的默认选项。
 
 ### RetryOptions
 
@@ -474,7 +474,7 @@ pnpm add "https://pkg.pr.new/ben-lau/resource-fallback/@resource-fallback/core@m
 - [x] **Hybrid Service Worker 拦截模式（opt-in）** — SW 负责 `image`、`font`、`media`、CSS `url()` 和受控 CSS `@import`；现有 Observer/Vite/Webpack/SystemJS adapter 继续负责 script 与构建器语义
 - [x] **图片/字体资源支持（SW 模式）** — 已在 Hybrid SW 中覆盖 `<img>`、`@font-face`、CSS 背景图和媒体资源；仍需满足浏览器 CORS/MIME/SRI 等安全策略
 - [ ] **Vite dev 模式支持** — 当前 Vite dev 使用原生 ESM，动态 import 失败无法拦截
-- [ ] **per-rule 熔断器** — 当前所有规则共享同一个熔断器实例，无法按规则独立配置不同的熔断阈值
+- [x] **规则级熔断** — 通过 `FallbackRule.circuit` 配置独立阈值和状态
 - [ ] **动态规则更新** — `install()` 是一次性的，无法在运行时动态添加/修改规则。考虑增加 `addRule()` / `removeRule()` API
 - [ ] **Rspack / esbuild 插件** — 扩展构建工具支持
 - [ ] **SSR 资源预取回退** — 服务端渲染场景下的资源 URL 替换

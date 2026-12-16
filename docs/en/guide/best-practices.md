@@ -67,7 +67,7 @@ Current page-side rule/circuit behavior is narrower than the public type suggest
 - compilation sorts rules by descending `base` length, so longer prefixes match first;
 - `window.__RF__.url(filename)` always builds the initial URL from the first compiled rule's `base`; it is not circuit-aware;
 - a page recovery session first chooses one rule from that initial URL, then walks that rule's ordered `urls` candidates;
-- the page runtime currently creates one circuit registry, initialized from the first compiled rule's circuit options. `FallbackRule.circuit` remains public, but independent per-rule page circuits are not implemented yet.
+- Rules without a `FallbackRule.circuit` override share host state under `defaults.circuit`. A rule with that field stores state separately under its own `base` and inherits any unspecified options.
 
 ## CDN prefix notes
 

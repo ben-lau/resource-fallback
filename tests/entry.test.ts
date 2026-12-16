@@ -125,6 +125,43 @@ describe('entry (install)', () => {
     expect(global2).toBe(global1);
   });
 
+  it('isolates an explicit rule circuit from rules using the default policy', async () => {
+    const last = 'https://last.example.com/';
+    install({
+      defaults: { retry: { max: 0, baseDelay: 0 }, circuit: { threshold: 5 } },
+      rules: [
+        { base: cdn1, urls: [cdn1, cdn2, last] },
+        {
+          base: cdn1 + 'isolated/',
+          urls: [cdn1 + 'isolated/', cdn2 + 'isolated/', last + 'isolated/'],
+          circuit: { threshold: 1 },
+        },
+      ],
+    });
+    const bridge = getGlobal().internal!;
+    const requested: string[] = [];
+    const recover = (path: string, mirrorHealthy: boolean) =>
+      bridge.recover({
+        owner: 'vite',
+        logicalKey: path,
+        initialUrl: cdn1 + path,
+        transport: {
+          async attempt({ url }) {
+            requested.push(url);
+            if (url.startsWith(last) || (mirrorHealthy && url.startsWith(cdn2))) {
+              return { ok: true, value: url };
+            }
+            return { ok: false, failure: { kind: 'network' } };
+          },
+        },
+      });
+
+    await expect(recover('isolated/first.js', false)).resolves.toBe(last + 'isolated/first.js');
+    await expect(recover('isolated/next.js', true)).resolves.toBe(last + 'isolated/next.js');
+    await expect(recover('standard.js', true)).resolves.toBe(cdn2 + 'standard.js');
+    expect(requested).not.toContain(cdn2 + 'isolated/next.js');
+  });
+
   it('does not leave a partially installed global after invalid config', () => {
     expect(() =>
       install({

@@ -32,7 +32,7 @@ function createBus() {
     emitFallback: vi.fn(),
     emitSuccess: vi.fn(),
     emitError: vi.fn(),
-    transition: vi.fn((_sessionId: string, event: RecoveryEvent) => {
+    transition: vi.fn((_session: object, event: RecoveryEvent) => {
       if (event.type === 'retry') bus.emitRetry(event.event);
       else if (event.type === 'fallback') bus.emitFallback(event.event);
       else if (event.type === 'success') bus.emitSuccess(event.event);

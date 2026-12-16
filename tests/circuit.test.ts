@@ -47,7 +47,7 @@ describe('circuit', () => {
     });
     breaker.recordFailure('a.com');
     breaker.recordSuccess('a.com');
-    expect(breaker.snapshot()['a.com']).toEqual({ fails: 0, openedAt: 0 });
+    expect(breaker.snapshot()['a.com']).toBeUndefined();
   });
 
   it('shares state across instances via localStorage when enabled', () => {
@@ -135,6 +135,41 @@ describe('circuit', () => {
     breaker.recordSuccess('cleanup.com');
     expect(localStorage.getItem('__rf_circuit__')).toBeNull();
     breaker.dispose();
+  });
+
+  it('clears a persisted host even when the successful tab has no local failure history', () => {
+    const options = { ...CIRCUIT_DEFAULTS, threshold: 1 };
+    const failingTab = createCircuitBreaker(options);
+    const healthyTab = createCircuitBreaker(options);
+    failingTab.recordFailure('shared.com');
+    expect(failingTab.isOpen('shared.com')).toBe(true);
+
+    healthyTab.recordSuccess('shared.com');
+
+    expect(localStorage.getItem('__rf_circuit__')).toBeNull();
+    expect(failingTab.isOpen('shared.com')).toBe(false);
+  });
+
+  it('expires known entries even when another host is updated in the meantime', () => {
+    vi.useFakeTimers();
+    try {
+      const breaker = createCircuitBreaker({
+        ...CIRCUIT_DEFAULTS,
+        threshold: 1,
+        storageTtl: 1000,
+      });
+      breaker.recordFailure('expired.com');
+      vi.advanceTimersByTime(500);
+      breaker.recordFailure('fresh.com');
+      vi.advanceTimersByTime(501);
+
+      expect(breaker.isOpen('expired.com')).toBe(false);
+      expect(breaker.isOpen('fresh.com')).toBe(true);
+      localStorage.clear();
+      expect(breaker.isOpen('fresh.com')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // ---- Edge cases added below ----
@@ -251,7 +286,7 @@ describe('circuit', () => {
     expect(result).toEqual(CIRCUIT_DEFAULTS);
   });
 
-  it('dispose removes storage event listener', () => {
+  it('dispose releases the local state while preserving the shared record', () => {
     const breaker = createCircuitBreaker({
       threshold: 1,
       cooldown: 1000,
@@ -259,9 +294,10 @@ describe('circuit', () => {
       storageTtl: 120_000,
     });
     breaker.recordFailure('dispose-test.com');
-    expect(() => breaker.dispose()).not.toThrow();
-    // Calling dispose twice should not throw
-    expect(() => breaker.dispose()).not.toThrow();
+    breaker.dispose();
+    breaker.dispose();
+    expect(breaker.snapshot()).toEqual({});
+    expect(localStorage.getItem('__rf_circuit__')).toContain('dispose-test.com');
   });
 
   it('exposes the same host semantics through CircuitRegistry', () => {

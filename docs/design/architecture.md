@@ -86,7 +86,7 @@ flowchart TD
 
 - **RecoveryCoordinator** — 页面侧恢复决策引擎，统一负责规则选择、retry / fallback、deadline、取消与事件
 - **Retry** — 指数退避 + 抖动
-- **Circuit Registry** — per-host 熔断状态；页面侧当前只有一个 registry，支持 localStorage 跨 Tab 共享
+- **Circuit Registry** — 按 host 记录熔断状态，页面可通过 localStorage 跨标签页共享
 - **Observer** — 监听 `<script>` / `<link>` 的 error 事件
 - **Adapter** — Vite / Webpack / SystemJS / SW 适配器，负责 transport 与 ownership 接入
 - **buildInjectedTags()** — 生成注入 HTML 的标签
@@ -100,11 +100,11 @@ Vite 构建集成，详见 [Vite 集成](../guide/vite.md)：
 - 动态 `import()` 包装
 - 可选 Hybrid SW 资产生成
 
-当前页面 runtime 还有三个需要明确的限制：
+页面 runtime 的规则与状态
 
 - `window.__RF__.url(filename)` 只会使用第一条已编译规则的 `base` 构造首轮 URL，不会跳过已熔断 host；
 - 规则会先按 `base` 长度降序编译；恢复开始后，RecoveryCoordinator 会根据初始 URL 选中一条规则，并沿该规则的有序候选继续恢复；
-- 页面侧目前只初始化一个 circuit registry，而不是每条规则各自一个。
+- 未设置 `FallbackRule.circuit` 的规则按 host 共享 `defaults.circuit` 的状态。设置该字段后，规则按自身 `base` 隔离状态，并继承未覆盖的默认选项。
 
 ### @resource-fallback/webpack-plugin
 

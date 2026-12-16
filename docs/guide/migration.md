@@ -22,15 +22,15 @@ pnpm up -D @resource-fallback/webpack-plugin
 
 ## 当前行为与旧配置 {#behavior}
 
-| 旧假设或用法                       | 当前迁移方式                                                           |
-| ---------------------------------- | ---------------------------------------------------------------------- |
-| RegExp / 函数匹配规则              | 使用 string `base`，与构建前缀对齐                                     |
-| 用页面 `reason` 字符串判定失败类型 | 按 `rf:retry` / `rf:fallback` 判断恢复是否发生；页面 reason 为 unknown |
-| 每条页面规则有独立熔断器           | 当前页面只创建一个 registry，按第一条已编译规则初始化                  |
-| `__RF__.url()` 会跳过熔断 host     | 它只按第一条已编译规则构造首轮 URL                                     |
-| 构建配置 hooks 可序列化            | 自动注入使用 DOM 事件；live hooks 仅在首次手动安装时传入               |
-| 页面和 SW 的 attempts 都是总次数   | 分别采用[事件口径](./runtime-events.md#rf-success)                     |
-| 每次首次成功都会派发 success       | 当前只在经历 retry/fallback 后网络成功时派发                           |
+| 旧假设或用法                       | 当前迁移方式                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| RegExp / 函数匹配规则              | 使用 string `base`，与构建前缀对齐                                        |
+| 用页面 `reason` 字符串判定失败类型 | 按 `rf:retry` / `rf:fallback` 判断恢复是否发生；页面 reason 为 unknown    |
+| 熔断选项取自第一条已编译规则       | 公共选项移到 `defaults.circuit`，通过 `FallbackRule.circuit` 覆盖单条规则 |
+| `__RF__.url()` 会跳过熔断 host     | 它只按第一条已编译规则构造首轮 URL                                        |
+| 构建配置 hooks 可序列化            | 自动注入使用 DOM 事件；live hooks 仅在首次手动安装时传入                  |
+| 页面和 SW 的 attempts 都是总次数   | 分别采用[事件口径](./runtime-events.md#rf-success)                        |
+| 每次首次成功都会派发 success       | 当前只在经历 retry/fallback 后网络成功时派发                              |
 
 旧版本 changelog 保留当时事实，排查当前行为时以对应版本指南与源码为准。
 
