@@ -1,4 +1,4 @@
-import type { RuntimeConfig } from '../types';
+import type { NormalizedServiceWorkerOptions, RuntimeConfig } from '../types';
 import { normalizeServiceWorkerOptions } from '../service-worker';
 import type { HookBus } from './hooks';
 import type { Logger } from './logger';
@@ -13,41 +13,22 @@ export interface SwAdapterControl {
   dispose(): void;
 }
 
-interface ServiceWorkerContainerLike {
-  register(
-    scriptURL: string,
-    options?: RegistrationOptions,
-  ): Promise<ServiceWorkerRegistrationLike>;
-  getRegistrations?(): Promise<ServiceWorkerRegistrationLike[]>;
-  ready?: Promise<ServiceWorkerRegistrationLike>;
-  addEventListener(type: string, listener: (event: MessageEvent) => void): void;
-  removeEventListener?(type: string, listener: (event: MessageEvent) => void): void;
-}
-
-interface ServiceWorkerRegistrationLike {
-  active?: { scriptURL?: string; postMessage(message: unknown): void } | null;
-  waiting?: { postMessage(message: unknown): void } | null;
-  installing?: { postMessage(message: unknown): void } | null;
-  update?(): Promise<ServiceWorkerRegistrationLike>;
-  unregister?(): Promise<boolean>;
-}
+const BYPASS = { type: 'RF_SW_BYPASS' };
 
 export function installSwAdapter(deps: SwAdapterDeps): SwAdapterControl {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return noopControl();
-
   const options = normalizeServiceWorkerOptions(deps.config.serviceWorker);
+  const target = getWorkerTarget(options);
   if (!options.enabled) {
-    unregisterStaleWorkers(deps.log, options.path);
-    return noopControl();
+    if (!target) return noopControl();
+    unregisterStaleWorkers(target, deps.log);
+    return { dispose: syncController(target, BYPASS) };
   }
   if (!deps.config.serviceWorkerManifest) {
     deps.log.warn('Service Worker enabled but manifest is missing; skip registration');
     return noopControl();
   }
 
-  const container = (navigator as unknown as { serviceWorker?: ServiceWorkerContainerLike })
-    .serviceWorker;
-  if (!container || typeof container.register !== 'function') {
+  if (!target) {
     deps.log.warn('Service Worker is not supported in this environment');
     return noopControl();
   }
@@ -56,9 +37,10 @@ export function installSwAdapter(deps: SwAdapterDeps): SwAdapterControl {
     return noopControl();
   }
 
+  const { container, script, scope } = target;
   let active = true;
   const messageHandler = (event: MessageEvent) => {
-    if (!active) return;
+    if (!active || (event.source as ServiceWorker | null)?.scriptURL !== script) return;
     bridgeEvent(event.data, deps.bus);
   };
   container.addEventListener('message', messageHandler);
@@ -66,9 +48,14 @@ export function installSwAdapter(deps: SwAdapterDeps): SwAdapterControl {
   const message = {
     type: 'RF_SW_CONFIG',
     manifest: deps.config.serviceWorkerManifest,
-    runtimeConfig: deps.config,
+    runtimeConfig: {
+      defaults: deps.config.defaults,
+      timeouts: deps.config.timeouts,
+      sri: deps.config.sri,
+    },
     serviceWorker: options,
   };
+  const stopSync = syncController(target, message);
 
   container
     .register(options.path, {
@@ -76,20 +63,11 @@ export function installSwAdapter(deps: SwAdapterDeps): SwAdapterControl {
       updateViaCache: 'none' as ServiceWorkerUpdateViaCache,
     })
     .then((registration) => {
-      if (!active) return;
-      postConfig(registration, message);
-      if (registration.update) {
-        registration.update().catch(() => {});
+      if (!active || registration.scope !== scope) return;
+      for (const worker of [registration.active, registration.waiting, registration.installing]) {
+        if (worker !== container.controller) postToWorker(worker, script, message);
       }
-      if (container.ready) {
-        container.ready
-          .then((readyRegistration) => {
-            if (active) postConfig(readyRegistration, message);
-          })
-          .catch((err) => {
-            deps.log.warn('waiting for Service Worker ready failed', err);
-          });
-      }
+      return registration.update?.().catch(() => {});
     })
     .catch((err) => {
       deps.log.warn('Service Worker registration failed', err);
@@ -99,7 +77,11 @@ export function installSwAdapter(deps: SwAdapterDeps): SwAdapterControl {
     dispose() {
       if (!active) return;
       active = false;
+      stopSync();
       container.removeEventListener?.('message', messageHandler);
+      if (window.location.href.startsWith(scope)) {
+        postToWorker(container.controller, script, BYPASS);
+      }
     },
   };
 }
@@ -108,9 +90,52 @@ function noopControl(): SwAdapterControl {
   return { dispose() {} };
 }
 
-function postConfig(registration: ServiceWorkerRegistrationLike, message: unknown): void {
-  const target = registration.active || registration.waiting || registration.installing;
-  if (target) target.postMessage(message);
+export function installSwBypass(config: RuntimeConfig): SwAdapterControl {
+  const target = getWorkerTarget(normalizeServiceWorkerOptions(config.serviceWorker));
+  return target ? { dispose: syncController(target, BYPASS) } : noopControl();
+}
+
+interface WorkerTarget {
+  container: ServiceWorkerContainer;
+  script: string;
+  scope: string;
+}
+
+function getWorkerTarget(options: NormalizedServiceWorkerOptions): WorkerTarget | undefined {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
+  try {
+    const container = navigator.serviceWorker;
+    if (!container) return;
+    return {
+      container,
+      script: new URL(options.path, document.baseURI).href,
+      scope: new URL(options.scope, window.location.href).href,
+    };
+  } catch {
+    return;
+  }
+}
+
+function syncController({ container, script, scope }: WorkerTarget, message: unknown): () => void {
+  const sync = () => {
+    if (window.location.href.startsWith(scope)) postToWorker(container.controller, script, message);
+  };
+  container.addEventListener('controllerchange', sync);
+  window.addEventListener('pageshow', sync);
+  sync();
+  return () => {
+    container.removeEventListener?.('controllerchange', sync);
+    window.removeEventListener('pageshow', sync);
+  };
+}
+
+function postToWorker(worker: ServiceWorker | null, script: string, message: unknown): void {
+  if (worker?.scriptURL !== script) return;
+  try {
+    worker.postMessage(message);
+  } catch {
+    // The controller can become redundant while a page is synchronizing.
+  }
 }
 
 function bridgeEvent(data: unknown, bus: HookBus): void {
@@ -125,28 +150,18 @@ function bridgeEvent(data: unknown, bus: HookBus): void {
     bus.emitError(event.payload as Parameters<HookBus['emitError']>[0]);
 }
 
-function unregisterStaleWorkers(log: Logger, swPath: string): void {
-  const container = (navigator as unknown as { serviceWorker?: ServiceWorkerContainerLike })
-    .serviceWorker;
-  if (!container?.getRegistrations) return;
+function unregisterStaleWorkers({ container, script, scope }: WorkerTarget, log: Logger): void {
+  if (!container.getRegistrations) return;
   container
     .getRegistrations()
-    .then((registrations) => {
-      for (const reg of registrations) {
-        const scriptURL = reg.active?.scriptURL || '';
-        try {
-          if (new URL(scriptURL).pathname === swPath && reg.unregister) {
-            reg
-              .unregister()
-              .then((ok) => {
-                if (ok)
-                  log.info('unregistered previous resource-fallback Service Worker', { scriptURL });
-              })
-              .catch(() => {});
-          }
-        } catch {
-          /* invalid URL, skip */
-        }
+    .then(async (registrations) => {
+      const registration = registrations.find((candidate) => {
+        if (candidate.scope !== scope) return false;
+        const workers = [candidate.active, candidate.waiting, candidate.installing].filter(Boolean);
+        return workers.length > 0 && workers.every((worker) => worker?.scriptURL === script);
+      });
+      if (await registration?.unregister()) {
+        log.info('unregistered previous resource-fallback Service Worker', { scriptURL: script });
       }
     })
     .catch(() => {});

@@ -262,9 +262,9 @@ resourceFallback({
 | `cache.enabled`       | `boolean` | `true`                                                        | fallback 网络链路成功后写入 Cache API                                                                              |
 | `cache.cacheOpaque`   | `boolean` | `false`                                                       | 是否缓存 opaque response。默认不缓存                                                                               |
 
-缓存策略默认保持保守：只缓存 fallback 成功后的可读 2xx 响应；显式设置 `cacheOpaque: true` 时也允许缓存 opaque 响应。网络 retry/fallback 全部失败后，才读取当前 manifest version 对应的 cache 兜底；命中该 cache 时当前实现会先派发 `rf:error`，不会补发 `rf:success`。新 manifest version 激活后会清理旧的 `resource-fallback-*` cache。manifest version 会纳入资源、fallback rules 和关键 SW cache 策略，避免 rules 或 cache 配置变化后继续命中旧 cache。
+Hybrid SW 默认缓存备用地址返回的完整、可读 2xx 响应。`cacheOpaque: true` 也允许缓存 opaque 响应。网络候选全部失败后，SW 按当前标签页的版本查找缓存，命中时派发带 `source: 'cache'` 的 `rf:success`。旧标签页仍在使用的缓存会保留。
 
-SW 内部 resolver 的熔断器始终使用独立内存状态，即使页面侧 `defaults.circuit.shareAcrossTabs` 为 `true`，SW 也不会读写 `localStorage`。若 SW fetch 链路最终 reject，会发出 `rf:error` 并返回 `Response.error()`，保持浏览器侧资源表现接近真实 network error。
+SW 熔断状态保存在对应版本的 worker 内存中。网络请求和缓存均未提供可用资源时，SW 派发 `rf:error`，并向浏览器返回最后的 HTTP 响应或网络错误。
 
 ## 共享恢复与 ownership
 
@@ -306,7 +306,7 @@ SW 内部 resolver 的熔断器始终使用独立内存状态，即使页面侧 
 
 > Vite dev 模式使用原生 ESM，无法拦截动态 import 失败。请使用 `vite preview` 或生产构建验证回退逻辑。
 > SW 无法保证首次访问已经控制页面；首次 HTML 解析期间发出的早期请求仍依赖现有页面 runtime/adapter 兜底。
-> SW 只接管触发 fetch 的页面客户端；没有 `clientId` 的极少数场景才会回退为窗口广播。
+> SW 事件投递给发起请求的页面。
 
 ## CSP 指南
 

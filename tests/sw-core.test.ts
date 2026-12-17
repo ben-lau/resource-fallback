@@ -349,7 +349,7 @@ describe('sw core', () => {
     expect(clients.matchAll).not.toHaveBeenCalled();
   });
 
-  it('falls back to broadcasting sw events only when no clientId is available', async () => {
+  it('does not broadcast sw events when no clientId is available', async () => {
     const first = { postMessage: vi.fn() };
     const second = { postMessage: vi.fn() };
     const clients = {
@@ -358,8 +358,8 @@ describe('sw core', () => {
 
     await postSwEventToClient(clients, '', { type: 'RF_SW_EVENT' });
 
-    expect(first.postMessage).toHaveBeenCalledWith({ type: 'RF_SW_EVENT' });
-    expect(second.postMessage).toHaveBeenCalledWith({ type: 'RF_SW_EVENT' });
+    expect(first.postMessage).not.toHaveBeenCalled();
+    expect(second.postMessage).not.toHaveBeenCalled();
   });
 
   it('turns final sw fetch rejections into Response.error and emits one error event', async () => {

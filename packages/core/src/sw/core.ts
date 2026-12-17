@@ -54,7 +54,6 @@ export interface SwClientLike {
 
 export interface SwClientsLike {
   get?(id: string): Promise<SwClientLike | undefined>;
-  matchAll?(options?: { type?: string; includeUncontrolled?: boolean }): Promise<SwClientLike[]>;
 }
 
 export interface FetchWithFallbackOptions {
@@ -83,18 +82,9 @@ export async function postSwEventToClient(
   clientId: string | undefined,
   message: unknown,
 ): Promise<void> {
-  if (!clients) return;
-  if (clientId && clients.get) {
-    const client = await clients.get(clientId);
-    if (client) client.postMessage(message);
-    return;
-  }
-  if (!clientId && clients.matchAll) {
-    const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of windowClients) {
-      client.postMessage(message);
-    }
-  }
+  if (!clientId) return;
+  const client = await clients?.get?.(clientId);
+  client?.postMessage(message);
 }
 
 export async function resolveSwResponseWithErrorBoundary(
@@ -106,7 +96,7 @@ export async function resolveSwResponseWithErrorBoundary(
   try {
     return await response;
   } catch (err) {
-    if (!hasEmittedError()) {
+    if (!request.signal?.aborted && !hasEmittedError()) {
       emit('error', { url: request.url, reason: err });
     }
     return Response.error();
@@ -148,36 +138,31 @@ function getManifestLookup(
   return sets;
 }
 
+export function isSwResourceRequest(request: SwRequestLike): boolean {
+  return (
+    (request.method || 'GET').toUpperCase() === 'GET' &&
+    SW_DESTINATIONS.has(request.destination ?? '')
+  );
+}
+
+const SW_DESTINATIONS = new Set(['image', 'font', 'video', 'audio', 'track', 'style']);
+
 export function shouldHandleSwRequest(
   request: SwRequestLike,
   manifest: ResourceFallbackManifest,
   options: { includeStyleImports: boolean; baseUrl?: string },
 ): boolean {
-  if ((request.method || 'GET').toUpperCase() !== 'GET') return false;
-  const destination = request.destination || '';
-  if (destination === 'script' || destination === 'worker' || destination === 'sharedworker') {
-    return false;
-  }
+  if (!isSwResourceRequest(request)) return false;
   const baseUrl = options.baseUrl ?? workerUrl();
   const lookup = getManifestLookup(manifest, baseUrl);
-  if (
-    destination === 'image' ||
-    destination === 'font' ||
-    destination === 'video' ||
-    destination === 'audio' ||
-    destination === 'track'
-  ) {
+  if (request.destination !== 'style') {
     return lookup.swOwnedUrls.has(lookupUrl(request.url, baseUrl));
   }
-  if (destination === 'style') {
-    const referrer = request.referrer || '';
-    return (
-      !!options.includeStyleImports &&
-      !!referrer &&
-      lookup.cssReferrerUrls.has(lookupUrl(referrer, baseUrl))
-    );
-  }
-  return false;
+  return (
+    options.includeStyleImports &&
+    !!request.referrer &&
+    lookup.cssReferrerUrls.has(lookupUrl(request.referrer, baseUrl))
+  );
 }
 
 export interface SwRecoveryPolicy {
@@ -402,10 +387,11 @@ async function putFallbackCache(
   )
     return;
   try {
+    const copy = response.clone();
     const cache = await options.caches.open(
       createFallbackCacheName(options.manifest, options.cacheScope),
     );
-    await cache.put(originalRequest, response.clone());
+    await cache.put(originalRequest, copy);
   } catch {
     // Cache storage can be unavailable independently of a usable response.
   }

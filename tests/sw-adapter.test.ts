@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { installSwAdapter } from '../packages/core/src/runtime/adapter-sw';
+import { installSwAdapter, installSwBypass } from '../packages/core/src/runtime/adapter-sw';
 import { createHookBus } from '../packages/core/src/runtime/hooks';
 import { createLogger } from '../packages/core/src/runtime/logger';
 import type { ResourceFallbackManifest } from '../packages/core/src/types';
@@ -10,6 +10,8 @@ const manifest: ResourceFallbackManifest = {
   rules: [{ base: 'https://cdn.example.com/', urls: ['https://cdn.example.com/', '/'] }],
   assets: [{ url: 'https://cdn.example.com/logo.png', type: 'image', owner: 'sw' }],
 };
+const scope = new URL('/', location.href).href;
+const scriptURL = new URL('/rf-sw.js', scope).href;
 
 describe('sw adapter', () => {
   const originalNavigator = window.navigator;
@@ -40,11 +42,20 @@ describe('sw adapter', () => {
 
   it('unregisters stale SW when serviceWorker is disabled', async () => {
     const unregister = vi.fn(async () => true);
+    const unregisterOtherScope = vi.fn();
+    const unregisterPwa = vi.fn();
     const getRegistrations = vi.fn(async () => [
-      { active: { scriptURL: 'https://example.com/rf-sw.js', postMessage: vi.fn() }, unregister },
+      { scope, waiting: { scriptURL }, unregister },
       {
-        active: { scriptURL: 'https://example.com/other-worker.js', postMessage: vi.fn() },
-        unregister: vi.fn(),
+        scope: scope + 'other-app/',
+        active: { scriptURL },
+        unregister: unregisterOtherScope,
+      },
+      {
+        scope,
+        active: { scriptURL: scope + 'other-worker.js' },
+        installing: { scriptURL },
+        unregister: unregisterPwa,
       },
     ]);
     Object.defineProperty(window, 'navigator', {
@@ -73,11 +84,13 @@ describe('sw adapter', () => {
 
     expect(getRegistrations).toHaveBeenCalled();
     expect(unregister).toHaveBeenCalledTimes(1);
+    expect(unregisterOtherScope).not.toHaveBeenCalled();
+    expect(unregisterPwa).not.toHaveBeenCalled();
   });
 
   it('registers with normalized path/scope and posts manifest config', async () => {
     const postMessage = vi.fn();
-    const register = vi.fn(async () => ({ active: { postMessage } }));
+    const register = vi.fn(async () => ({ scope, active: { scriptURL, postMessage } }));
     mockServiceWorkerNavigator(register);
 
     installSwAdapter({
@@ -126,6 +139,7 @@ describe('sw adapter', () => {
     });
 
     messageHandler?.({
+      source: { scriptURL },
       data: {
         type: 'RF_SW_EVENT',
         event: 'fallback',
@@ -161,7 +175,67 @@ describe('sw adapter', () => {
 
     expect(removeEventListener).toHaveBeenCalledWith('message', messageHandler);
   });
+
+  it('sends live config on controller changes with a cloneable payload', () => {
+    const container = new EventTarget();
+    const first = { scriptURL, postMessage: vi.fn() };
+    const second = { scriptURL, postMessage: vi.fn() };
+    const sw = Object.assign(container, {
+      controller: first,
+      register: vi.fn(async () => ({ scope })),
+    });
+    mockContainer(sw);
+    const control = installSwAdapter({
+      config: {
+        rules: manifest.rules,
+        hooks: { onSuccess: () => {} },
+        serviceWorker: true,
+        serviceWorkerManifest: manifest,
+      },
+      bus: createHookBus({}, createLogger(false)),
+      log: createLogger(false),
+    });
+
+    sw.controller = second;
+    sw.dispatchEvent(new Event('controllerchange'));
+    expect(first.postMessage).toHaveBeenCalledWith(expect.objectContaining({ manifest }));
+    expect(second.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'RF_SW_CONFIG',
+        runtimeConfig: expect.not.objectContaining({ hooks: expect.anything() }),
+      }),
+    );
+    control.dispose();
+    expect(second.postMessage).toHaveBeenLastCalledWith({ type: 'RF_SW_BYPASS' });
+  });
+
+  it('bypasses only the matching controller without registering or unregistering it', () => {
+    const container = Object.assign(new EventTarget(), {
+      controller: { scriptURL: scope + 'other-sw.js', postMessage: vi.fn() },
+      register: vi.fn(),
+      getRegistrations: vi.fn(),
+    });
+    mockContainer(container);
+    const control = installSwBypass({ rules: manifest.rules, serviceWorker: true });
+    expect(container.controller.postMessage).not.toHaveBeenCalled();
+    const controlled = { scriptURL, postMessage: vi.fn() };
+    container.controller = controlled;
+    container.dispatchEvent(new Event('controllerchange'));
+    expect(controlled.postMessage).toHaveBeenCalledWith({ type: 'RF_SW_BYPASS' });
+    expect(container.register).not.toHaveBeenCalled();
+    expect(container.getRegistrations).not.toHaveBeenCalled();
+    control.dispose();
+    container.dispatchEvent(new Event('controllerchange'));
+    expect(controlled.postMessage).toHaveBeenCalledTimes(1);
+  });
 });
+
+function mockContainer(serviceWorker: object) {
+  Object.defineProperty(window, 'navigator', {
+    value: { serviceWorker },
+    configurable: true,
+  });
+}
 
 function mockServiceWorkerNavigator(
   register: ReturnType<typeof vi.fn>,

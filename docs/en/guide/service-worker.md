@@ -48,7 +48,7 @@ At build time, Vite/Webpack plugins generate a `ResourceFallbackManifest` and em
 - Rules use string `base` prefixes (no RegExp / function matchers)
 - Preload is plain `JSON.stringify` (rules are normalized with trailing slashes at build time)
 
-Manifest version includes resources, fallback rules, and cache policy. On `activate`, old `resource-fallback-*` caches are cleaned.
+Tab configuration follows the page's manifest. Older caches stay available while a tab in the same scope uses them.
 
 ## Ownership model
 
@@ -119,8 +119,8 @@ SW uses an isolated in-memory circuit breaker — it does not share page-side `l
 
 - Cache only readable 2xx responses from successful fallback by default; `cacheOpaque: true` also permits opaque responses
 - Read the current manifest-version cache only after network retry/fallback is exhausted
-- When that cache is returned, the current implementation has already emitted `rf:error` and does not add `rf:success`
-- Clean old `resource-fallback-*` caches when a new manifest version activates
+- A cache hit emits `rf:success` with `source: 'cache'`
+- Keep each version's cache scoped to its registration and available to tabs using that version
 
 ## Registration flow
 
@@ -145,13 +145,7 @@ Cross-origin images often use `no-cors`. SW may only see opaque responses withou
 
 ### SW persistence during development
 
-After rebuild, an old SW may still control the tab. Clear registrations when debugging:
-
-```js
-await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
-await caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))));
-location.reload();
-```
+After rebuild, an old SW may still control the tab. Use [SW operations](./sw-operations.md#disable) to inspect and remove a specific registration while debugging.
 
 Check the active controller:
 
@@ -166,7 +160,7 @@ navigator.serviceWorker.controller?.scriptURL;
 - **Background images**: computed style alone is not enough — check Network / SW events
 
 ::: warning Kill switch
-Page kill switches such as `window.__RF_DISABLE__`, query flags, or cookies only stop the **current page runtime installation path** from wiring itself up. They do **not** unregister, reconfigure, or take control over an already registered Service Worker, and they do **not** guarantee that the SW will immediately pass through requests. If you need SW behavior to stop or change, manage SW registration, updates, and configuration separately.
+The page kill switch asks the matching SW to pass through requests from that tab. Early requests can start before the worker receives the message. See [SW operations](./sw-operations.md#disable) for deployment-wide shutdown and older workers.
 :::
 
 ## Related docs

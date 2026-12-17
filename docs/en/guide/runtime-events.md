@@ -21,7 +21,7 @@ Page-side adapters (Observer, Vite, Webpack, SystemJS) hand failures to the Reco
 - For page Coordinator events, `ErrorEvent.reason` is an opaque `unknown` failure value from the transport/coordinator.
 - For SW-bridged events, `reason` may include resolver giveup reasons such as `'rules-exhausted'` or `'no-match'`.
 - Both the page and the SW emit `rf:success` only after retry/fallback recovery succeeds; an initial first-try success does not emit it.
-- SW recovery success events require a usable **network** response. If the network chain is exhausted and a cached response is returned, the current implementation emits `rf:error` first and does not add an `rf:success` event.
+- A successful SW cache recovery emits `rf:success` with `source: 'cache'`.
   :::
 
 ### rf:retry: retry the same URL {#rf-retry}
@@ -170,13 +170,13 @@ window.addEventListener('rf:error', (e) => {
 | SW network exhaustion count | SW-bridged `rf:error` where `reason === 'rules-exhausted'`   |
 | Circuit trips               | host skipped in fallback chain (via logging + circuit state) |
 
-Counts are not rates: one recovery may emit several retries/switches, and first-try successes emit no recovery event. A recovery success rate needs a defined recovery denominator and deduplication; an all-resource failure rate also needs all initial loads. An SW `rf:error` may be followed by a cached response, so check the actual resource or application outcome.
+Counts are not rates: one recovery may emit several retries/switches, and first-try successes emit no recovery event. A recovery success rate needs a defined recovery denominator and deduplication; an all-resource failure rate also needs all initial loads.
 
 Public events currently expose neither `source` nor `sessionId`. Do not infer the producer from `reason` or assume concurrent recoveries can be reliably correlated. Collect source-specific metrics only where the surrounding integration can establish the source.
 
 ### Hybrid SW events
 
-SW events are bridged to the same `rf:*` events on the page that triggered the fetch (`clientId`). Rare requests without `clientId` fall back to window broadcast.
+SW events are bridged to the same `rf:*` events on the page that triggered the fetch (`clientId`).
 
 Reason strings such as `rules-exhausted` / `no-match` should stay explicitly scoped to those SW-bridged resolver events, not to page-side `rf:error` as a general API contract.
 

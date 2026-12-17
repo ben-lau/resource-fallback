@@ -110,11 +110,11 @@ resourceFallback({
 | `cache.cacheOpaque`   | `boolean` | `false`                                                                 | Whether to cache opaque responses. Disabled by default                                                                                                                        |
 
 ::: info Cache policy
-Conservative by default: only readable 2xx responses from successful fallback are cached; setting `cacheOpaque: true` also permits caching opaque responses. Manifest-version cache is read only after network retry/fallback is exhausted; when that cache is returned, the current implementation has already emitted `rf:error` and does not add `rf:success`. Old `resource-fallback-*` caches are cleaned when a new manifest version activates. Manifest version includes resources, fallback rules, and key SW cache policy.
+Hybrid SW caches complete, readable 2xx responses returned by alternate URLs. Set `cacheOpaque: true` to permit caching opaque responses. Once network recovery is exhausted, the SW looks up the tab's version of the cache. A hit emits `rf:success` with `source: 'cache'`. Caches stay available while older tabs are still using them.
 :::
 
 ::: warning SW circuit breaker isolation
-The SW resolver always uses an isolated in-memory circuit breaker. Even if page-side `defaults.circuit.shareAcrossTabs` is `true`, the SW does not read or write `localStorage`. If the SW fetch chain ultimately rejects, it emits `rf:error` and returns `Response.error()`.
+SW circuit state lives in worker memory and is scoped to a release. The SW emits `rf:error` when network recovery and the cache both fail to provide a usable resource.
 :::
 
 ## Example configuration

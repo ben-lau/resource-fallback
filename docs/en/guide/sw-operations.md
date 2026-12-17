@@ -30,17 +30,18 @@ For `scope: '/app/'`, the default script is `/app/rf-sw.js` on the page origin. 
 
 1. Deploy generated `rf-sw.js` and its manifest with the same application build.
 2. Registration uses `updateViaCache: 'none'` and calls `registration.update()`; still inspect actual installation/activation in Application tools.
-3. Activating a new manifest version cleans old `resource-fallback-*` caches. Cache is read only after that version's network recovery chain is exhausted.
-4. Test existing/new tabs, first/controlled visits, and cold/warm caches. `rf:error` may precede cached recovery, so verify the actual resource outcome.
+3. A page sends its version when the controller changes. The SW stores tab configuration and bypass state in a scope-specific Cache Storage entry so it can recover after a worker restart. `cache.enabled` controls resource responses separately.
+4. After receiving page configuration, the SW checks clients in its scope before retiring caches. Keep serving immutable hashed files from older releases while their pages are still open.
+5. Test existing and new tabs, first and controlled visits, and cold and warm caches. Cache hits emit `rf:success` with `source: 'cache'`.
 
 Manifest version includes assets, rules, and key cache policies. Worker circuit state is independent from page localStorage.
 
 ## Disable configuration and shut down {#disable}
 
-Page query, cookie, and global kill switches stop this page's installation path; they do not immediately disable an already-controlling worker:
+The query, cookie, and global kill switches ask the matching worker to pass through requests from the current tab. Early requests may start before the worker receives the message. To disable Hybrid SW across a deployment, follow these steps.
 
 1. Keep the original `path` and `scope`, and set `enabled: false`, so cleanup does not revert to `/rf-sw.js`.
-2. Publish the new HTML/config. The runtime attempts to unregister registrations whose **active script path** equals that path. Existing clients do not necessarily lose control immediately.
+2. Publish the new HTML/config. The runtime requests bypass for the current tab and attempts to unregister a registration with the matching script URL and scope. Older workers may require closing all controlled pages.
 3. For manual cleanup, inspect registrations first, then target the script and scope below.
 4. Close tabs still controlled by the old worker, reopen the page, and inspect controller, Network, and actual resources. If another PWA controls the page, evaluate its intended integration.
 
@@ -56,10 +57,13 @@ serviceWorker: {
 const expectedScript = new URL('/app/rf-sw.js', location.origin).href;
 const expectedScope = new URL('/app/', location.origin).href;
 for (const registration of await navigator.serviceWorker.getRegistrations()) {
-  const scripts = [registration.active, registration.waiting, registration.installing];
+  const scripts = [registration.active, registration.waiting, registration.installing].filter(
+    Boolean,
+  );
   if (
     registration.scope === expectedScope &&
-    scripts.some((worker) => worker?.scriptURL === expectedScript)
+    scripts.length > 0 &&
+    scripts.every((worker) => worker.scriptURL === expectedScript)
   ) {
     console.log('unregistered', await registration.unregister());
   }

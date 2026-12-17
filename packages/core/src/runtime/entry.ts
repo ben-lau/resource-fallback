@@ -11,7 +11,7 @@ import type { RuntimeConfig } from '../types';
 import { installSystemJSAdapter } from './adapter-systemjs';
 import { installViteAdapter } from './adapter-vite';
 import { createWebpackRecovery, installWebpackAdapter } from './adapter-webpack';
-import { installSwAdapter } from './adapter-sw';
+import { installSwAdapter, installSwBypass } from './adapter-sw';
 import { createCircuitBreaker, createRuleCircuits } from './circuit';
 import { createHookBus } from './hooks';
 import { isDisabled } from './kill-switch';
@@ -82,13 +82,14 @@ export function install(config: InstallOptions): void {
   }
 
   if (isDisabled(config)) {
-    // Kill switch 激活——保留全局 stub 但不接线任何逻辑
+    const bypass = installSwBypass(config);
     let disposed = false;
     g.installed = true;
     g.url = noop;
     g.dispose = () => {
       if (disposed) return;
       disposed = true;
+      bypass.dispose();
       if (w?.__RF__ === g) delete w.__RF__;
     };
     return;

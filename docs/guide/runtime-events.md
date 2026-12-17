@@ -194,7 +194,7 @@ flowchart LR
 
 ## Hybrid SW 事件桥
 
-SW 事件会优先投递给触发该 fetch 的页面客户端（`FetchEvent.clientId`）；只有极少数没有 `clientId` 的场景才会回退为窗口广播。讨论 `rules-exhausted` / `no-match` 这类 reason 时，也应明确它们属于 **SW resolver 透传语境**，而不是页面侧稳定 API。
+SW 事件按 `FetchEvent.clientId` 投递给发起请求的页面。`rules-exhausted` 和 `no-match` 是 SW 提供的诊断原因。
 
 ## 调试
 

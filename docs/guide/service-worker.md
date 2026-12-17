@@ -107,10 +107,10 @@ SW 事件会优先按 `FetchEvent.clientId` 定向投递，避免多标签页串
 
 - 默认只缓存 fallback 成功后的可读 2xx 响应；设置 `cacheOpaque: true` 时也允许缓存 opaque 响应
 - 网络 retry/fallback 全部失败后，才读取当前 manifest version 对应的 cache 兜底
-- 命中该 cache 时，当前实现已派发 `rf:error`，不会补发 `rf:success`
-- 新 manifest version 激活后会清理旧的 `resource-fallback-*` cache
+- 命中时派发带 `source: 'cache'` 的 `rf:success`
+- 各版本的缓存按 SW scope 隔离，仍有标签页使用的版本会保留
 
-SW 内部 resolver 的熔断器始终使用独立内存状态，不会读写 `localStorage`。
+SW 按版本保存内存熔断状态。
 
 ## 注意事项
 
@@ -127,7 +127,7 @@ SW 注册、安装、激活、接管页面是异步流程。第一次访问页�
 :::
 
 ::: info Kill Switch
-`window.__RF_DISABLE__`、query 参数、`cookie` 等页面 kill switch 只会阻止**当前页面这次 runtime 安装路径**继续接线。它们**不会**自动注销或重新配置一个**已经注册**的 Service Worker，也**不能保证**该 SW 立即切到 pass-through。若业务需要停用或收敛 SW 行为，应单独管理 SW 的注册、更新与配置。
+页面 Kill Switch 会让匹配的 SW 对当前标签页直接放行。已发出的早期请求可能先于停用消息。部署级停用和旧版 worker 的处理方式见 [SW 运维](./sw-operations.md#disable)。
 :::
 
 ## 同步/异步覆盖矩阵
