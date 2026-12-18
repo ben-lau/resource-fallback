@@ -4,6 +4,7 @@ import {
   buildServiceWorkerAssets,
   buildResourceFallbackManifest,
   normalizeServiceWorkerOptions,
+  type RuntimeConfig,
 } from '../packages/core/src/index';
 
 describe('service worker options', () => {
@@ -161,5 +162,29 @@ describe('service worker options', () => {
 
     expect(changedRule?.manifest.version).not.toBe(first?.manifest.version);
     expect(changedCache?.manifest.version).not.toBe(first?.manifest.version);
+  });
+
+  it('includes the worker policy and stable asset inventory in the version', () => {
+    const config = {
+      rules: [{ base: '/', urls: ['/backup/'] }],
+      serviceWorker: true,
+    };
+    const assets = [
+      { type: 'image' as const, url: '/logo.svg', source: '<svg width="16"/>' },
+      { type: 'style' as const, url: '/style.css', source: 'body { color: blue }' },
+    ];
+    const release = (options: RuntimeConfig) =>
+      buildServiceWorkerAssets(options, { versionSeed: 'same-build', assets })!.manifest.version;
+    const baseline = release(config);
+    assets.reverse();
+    expect(release(config)).toBe(baseline);
+    expect(release({ ...config, defaults: { retry: { max: 1 } } })).not.toBe(baseline);
+    expect(release({ ...config, timeouts: { attemptMs: 100 } })).not.toBe(baseline);
+    expect(
+      buildServiceWorkerAssets(
+        { ...config, serviceWorker: { includeStyleImports: false } },
+        { versionSeed: 'same-build', assets },
+      )?.manifest.version,
+    ).not.toBe(baseline);
   });
 });

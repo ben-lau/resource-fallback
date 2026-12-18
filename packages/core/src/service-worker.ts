@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type {
   FallbackRule,
   NormalizedServiceWorkerOptions,
@@ -5,9 +6,11 @@ import type {
   ResourceFallbackAssetType,
   ResourceFallbackManifest,
   RuntimeConfig,
-  ServiceWorkerOptions,
 } from './types';
+import { normalizeServiceWorkerOptions } from './internal/service-worker-options';
 import { normalizeFallbackRules } from './runtime/utils';
+
+export { normalizeServiceWorkerOptions };
 
 export interface ManifestInputAsset {
   url: string;
@@ -30,16 +33,8 @@ export interface ServiceWorkerAssets {
 
 export interface ServiceWorkerAssetInput {
   versionSeed: string;
-  assets: ManifestInputAsset[];
+  assets: Array<ManifestInputAsset & { source?: string | Uint8Array }>;
   code?: string;
-}
-
-export function normalizeServiceWorkerOptions(
-  input: boolean | ServiceWorkerOptions | undefined,
-): NormalizedServiceWorkerOptions {
-  if (input === true) return withDefaults({ enabled: true });
-  if (!input) return withDefaults({ enabled: false });
-  return withDefaults({ ...input, enabled: input.enabled !== false });
 }
 
 export function buildResourceFallbackManifest(input: ManifestInput): ResourceFallbackManifest {
@@ -51,7 +46,7 @@ export function buildResourceFallbackManifest(input: ManifestInput): ResourceFal
   return {
     version:
       'rf-' +
-      stableHash(
+      digest(
         stableStringify({
           seed: input.versionSeed,
           rules,
@@ -70,21 +65,24 @@ export function buildServiceWorkerAssets(
 ): ServiceWorkerAssets | null {
   const serviceWorker = normalizeServiceWorkerOptions(options.serviceWorker);
   if (!serviceWorker.enabled) return null;
-  const fullManifest = buildResourceFallbackManifest({
+  const assets = input.assets
+    .filter(({ type }) => defaultOwnerForType(type) === 'sw' || type === 'style')
+    .sort((a, b) => (a.url < b.url ? -1 : a.url === b.url ? 0 : 1));
+  const runtimeConfig = {
+    defaults: options.defaults,
+    timeouts: options.timeouts,
+    sri: options.sri,
+  };
+  const manifest = buildResourceFallbackManifest({
     versionSeed: input.versionSeed,
     rules: options.rules,
-    assets: input.assets,
+    assets: assets.map(({ url, type }) => ({ url, type })),
     versionSalt: {
-      cache: serviceWorker.cache,
-      fallbackOnOpaque: serviceWorker.fallbackOnOpaque,
+      serviceWorker,
+      runtimeConfig,
+      contents: assets.map(({ source }) => (source === undefined ? null : digest(source))),
     },
   });
-  // Strip assets that SW never uses (scripts, source maps, etc.) to reduce
-  // preload size. Keep image/font/media (sw-owned) and style (CSS @import).
-  const manifest: ResourceFallbackManifest = {
-    ...fullManifest,
-    assets: fullManifest.assets.filter((a) => a.owner === 'sw' || a.type === 'style'),
-  };
   return {
     path: serviceWorker.path,
     scope: serviceWorker.scope,
@@ -92,7 +90,7 @@ export function buildServiceWorkerAssets(
       input.code || '/* resource-fallback service worker: RF_SW_CONFIG */',
       {
         manifest,
-        runtimeConfig: stripSwRuntimeConfig(options),
+        runtimeConfig,
         serviceWorker,
       },
     ),
@@ -110,38 +108,11 @@ export function inferResourceFallbackAssetType(fileName: string): ResourceFallba
   return 'asset';
 }
 
-function withDefaults(
-  input: ServiceWorkerOptions & { enabled: boolean },
-): NormalizedServiceWorkerOptions {
-  const scope = normalizeScope(input.scope || '/');
-  return {
-    enabled: input.enabled,
-    path: input.path || defaultPathForScope(scope),
-    scope,
-    includeStyleImports: input.includeStyleImports !== false,
-    fallbackOnOpaque: input.fallbackOnOpaque === true,
-    cache: {
-      enabled: input.cache?.enabled !== false,
-      cacheOpaque: input.cache?.cacheOpaque === true,
-    },
-  };
-}
-
-function normalizeScope(scope: string): string {
-  if (!scope) return '/';
-  const withLeadingSlash = scope[0] === '/' ? scope : '/' + scope;
-  return withLeadingSlash.endsWith('/') ? withLeadingSlash : withLeadingSlash + '/';
-}
-
-function defaultPathForScope(scope: string): string {
-  return scope === '/' ? '/rf-sw.js' : scope + 'rf-sw.js';
-}
-
 function withPreloadedConfig(
   code: string,
   preload: {
     manifest: ResourceFallbackManifest;
-    runtimeConfig: RuntimeConfig;
+    runtimeConfig: Omit<RuntimeConfig, 'rules'>;
     serviceWorker: NormalizedServiceWorkerOptions;
   },
 ): string {
@@ -149,32 +120,13 @@ function withPreloadedConfig(
   return `self.__RF_SW_PRELOAD__=${JSON.stringify(preload)};\n${code}`;
 }
 
-function stripSwRuntimeConfig(config: RuntimeConfig): RuntimeConfig {
-  return {
-    rules: normalizeFallbackRules(config.rules),
-    defaults: config.defaults,
-    timeouts: config.timeouts,
-    debug: config.debug,
-    sri: config.sri,
-    serviceWorker: config.serviceWorker,
-    serviceWorkerManifest: config.serviceWorkerManifest,
-    disableGlobals: config.disableGlobals,
-    disableQueryParam: config.disableQueryParam,
-    disableCookie: config.disableCookie,
-  };
-}
-
 function defaultOwnerForType(type: ResourceFallbackAssetType): ResourceFallbackAssetOwner {
   if (type === 'image' || type === 'font' || type === 'media') return 'sw';
   return 'page';
 }
 
-function stableHash(value: string): string {
-  let hash = 5381;
-  for (let i = 0; i < value.length; i++) {
-    hash = ((hash << 5) + hash) ^ value.charCodeAt(i);
-  }
-  return (hash >>> 0).toString(36);
+function digest(value: string | Uint8Array): string {
+  return createHash('sha256').update(value).digest('hex').slice(0, 24);
 }
 
 function stableStringify(value: unknown): string {

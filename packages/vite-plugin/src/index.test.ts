@@ -70,4 +70,46 @@ describe('Vite production build', () => {
     expect(server).toContain('import(');
     expect(server).not.toContain('__RF__');
   });
+
+  it('uses the same content-sensitive release version in HTML and the worker', async () => {
+    const plugin = resourceFallback({ rules, serviceWorker: true });
+    let image = '<svg width="16"/>';
+    async function release() {
+      const bundle = await build({
+        root,
+        configFile: false,
+        logLevel: 'silent',
+        base,
+        build: { write: false },
+        plugins: [
+          {
+            name: 'fixed-asset',
+            buildStart() {
+              this.emitFile({ type: 'asset', fileName: 'assets/logo.svg', source: image });
+            },
+          },
+          plugin,
+        ],
+      });
+      if (!('output' in bundle)) throw new Error('expected a single build output');
+      const read = (name: string) => {
+        const asset = bundle.output.find((file) => file.fileName === name);
+        if (asset?.type !== 'asset') throw new Error(`missing ${name}`);
+        return String(asset.source);
+      };
+      const manifest = JSON.parse(read('manifest.json'));
+      expect(manifest.assets).toContainEqual({
+        url: base + 'assets/logo.svg',
+        owner: 'sw',
+        type: 'image',
+      });
+      expect(read('index.html')).toContain(`"version":"${manifest.version}"`);
+      expect(read('rf-sw.js')).toContain(`"version":"${manifest.version}"`);
+      return manifest.version;
+    }
+
+    const previous = await release();
+    image = '<svg width="32"/>';
+    expect(await release()).not.toBe(previous);
+  });
 });

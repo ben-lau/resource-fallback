@@ -68,7 +68,7 @@ export class ResourceFallbackWebpackPlugin {
       const chunkGlobal = resolveChunkLoadingGlobal(
         (compilation.outputOptions as Compiler['options']['output']) || compiler.options.output,
       );
-      let emittedServiceWorker = false;
+      let swAssets: ReturnType<typeof buildServiceWorkerAssets> | undefined;
       const hooks = getHooks(compilation);
       hooks.alterAssetTagGroups.tapAsync(
         PLUGIN,
@@ -77,21 +77,17 @@ export class ResourceFallbackWebpackPlugin {
           cb: (err: Error | null, data: AlterAssetTagGroupsData) => void,
         ) => {
           const order = pluginOptions.htmlInject || 'head-prepend';
-          const swAssets = buildWebpackServiceWorkerAssets(
-            compiler,
-            compilation,
-            pluginOptions,
-            data,
-          );
-          if (swAssets && !emittedServiceWorker) {
-            emittedServiceWorker = true;
-            emitTextAsset(compiler, compilation, swAssets.path, swAssets.code);
-            emitTextAsset(
-              compiler,
-              compilation,
-              manifestFileName(swAssets.path),
-              JSON.stringify(swAssets.manifest),
-            );
+          if (swAssets === undefined) {
+            swAssets = buildWebpackServiceWorkerAssets(compiler, compilation, pluginOptions);
+            if (swAssets) {
+              emitTextAsset(compiler, compilation, swAssets.path, swAssets.code);
+              emitTextAsset(
+                compiler,
+                compilation,
+                manifestFileName(swAssets.path),
+                JSON.stringify(swAssets.manifest),
+              );
+            }
           }
           const tags = buildInjectedTags({
             ...pluginOptions,
@@ -112,44 +108,21 @@ function buildWebpackServiceWorkerAssets(
   compiler: Compiler,
   compilation: Compilation,
   options: WebpackPluginOptions,
-  data: AlterAssetTagGroupsData,
 ) {
   const serviceWorker = normalizeServiceWorkerOptions(options.serviceWorker);
   if (!serviceWorker.enabled) return null;
+  const publicPath = resolvePublicPath(compilation, compiler);
+  const assets = [];
+  for (const { name, source } of compilation.getAssets()) {
+    const type = inferResourceFallbackAssetType(name);
+    if (type === 'script' || type === 'asset') continue;
+    assets.push({ url: joinAssetPrefix(publicPath, name), type, source: source.source() });
+  }
   return buildServiceWorkerAssets(options, {
-    versionSeed: collectWebpackAssetNames(compilation).sort().join('|') || 'webpack',
-    assets: collectWebpackManifestAssets(compiler, compilation, data),
+    versionSeed: 'webpack',
+    assets,
     code: getServiceWorkerCode(),
   });
-}
-
-function collectWebpackManifestAssets(
-  compiler: Compiler,
-  compilation: Compilation,
-  data: AlterAssetTagGroupsData,
-) {
-  const publicPath = resolvePublicPath(compilation, compiler);
-  const names = new Set<string>();
-  for (const name of collectWebpackAssetNames(compilation)) names.add(name);
-  for (const tag of data.headTags.concat(data.bodyTags)) {
-    const src = tag.attributes.src;
-    const href = tag.attributes.href;
-    if (typeof src === 'string') names.add(src);
-    if (typeof href === 'string') names.add(href);
-  }
-  return Array.from(names).map((name) => ({
-    url: joinAssetPrefix(publicPath, name),
-    type: inferResourceFallbackAssetType(name),
-  }));
-}
-
-function collectWebpackAssetNames(compilation: Compilation): string[] {
-  const c = compilation as Compilation & {
-    getAssets?: () => Array<{ name: string }>;
-    assets?: Record<string, unknown>;
-  };
-  if (typeof c.getAssets === 'function') return c.getAssets().map((asset) => asset.name);
-  return Object.keys(c.assets || {});
 }
 
 function emitTextAsset(

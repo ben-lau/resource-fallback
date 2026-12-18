@@ -51,6 +51,8 @@ resourceFallback({
 
 manifest 精简策略：仅保留 `owner === 'sw'` 和 `type === 'style'` 的 asset，减小预加载体积。
 
+manifest 版本包含这些构建资产的内容、回退规则和 SW 配置。同名图片或字体重新构建后会得到新的缓存版本。Vite `public/` 中直接复制的文件和 HTML 中手动引用的第三方样式由应用自行管理。
+
 默认 SW path 跟随 scope 派生：`scope: '/'` 时输出 `/rf-sw.js`，`scope: '/app/'` 时输出 `/app/rf-sw.js`。只有用户显式把 `path` 配到 scope 目录之外时，才需要自行配置 `Service-Worker-Allowed` 响应头。
 
 ## ownership 划分

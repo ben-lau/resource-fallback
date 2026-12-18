@@ -14,14 +14,17 @@ import {
   rfError,
   type HtmlTag,
   type PluginOptions,
-  type ResourceFallbackManifest,
 } from '@resource-fallback/core';
 
 export type ViteResourceFallbackOptions = PluginOptions;
 
 const PLUGIN_NAME = 'resource-fallback';
 
-type OutputBundleLike = Record<string, { fileName: string; type: 'chunk' | 'asset' }>;
+type OutputBundleLike = Record<
+  string,
+  | { fileName: string; type: 'chunk' }
+  | { fileName: string; type: 'asset'; source: string | Uint8Array }
+>;
 
 export default function resourceFallback(options: ViteResourceFallbackOptions): Plugin {
   if (!options || !Array.isArray(options.rules) || options.rules.length === 0) {
@@ -30,10 +33,26 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
 
   let shouldRewriteUrls = false;
   let base = '/';
-  let serviceWorkerManifest: ResourceFallbackManifest | undefined;
+  const serviceWorkers = new WeakMap<
+    OutputBundleLike,
+    NonNullable<ReturnType<typeof buildServiceWorkerAssets>>
+  >();
   const lexerReady = init;
   const injectTo: HtmlTagDescriptor['injectTo'] =
     options.htmlInject === 'head-append' ? 'head' : 'head-prepend';
+
+  function serviceWorkerAssets(bundle: OutputBundleLike | undefined) {
+    if (!normalizeServiceWorkerOptions(options.serviceWorker).enabled) return;
+    const cached = bundle && serviceWorkers.get(bundle);
+    if (cached) return cached;
+    const assets = buildServiceWorkerAssets(options, {
+      versionSeed: 'vite',
+      assets: bundle ? collectBundleAssets(bundle, base) : [],
+      code: getServiceWorkerCode(),
+    });
+    if (bundle && assets) serviceWorkers.set(bundle, assets);
+    return assets;
+  }
 
   return {
     name: PLUGIN_NAME,
@@ -51,23 +70,16 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
     },
 
     generateBundle(_outputOptions, bundle) {
-      const serviceWorker = normalizeServiceWorkerOptions(options.serviceWorker);
-      if (!serviceWorker.enabled) return;
-      const swAssets = buildServiceWorkerAssets(options, {
-        versionSeed: createVersionSeed(bundle),
-        assets: collectBundleAssets(bundle, base),
-        code: getServiceWorkerCode(),
-      });
+      const swAssets = serviceWorkerAssets(bundle);
       if (!swAssets) return;
-      serviceWorkerManifest = swAssets.manifest;
       this.emitFile({
         type: 'asset',
-        fileName: stripLeadingSlash(serviceWorker.path),
+        fileName: stripLeadingSlash(swAssets.path),
         source: swAssets.code,
       });
       this.emitFile({
         type: 'asset',
-        fileName: manifestFileName(serviceWorker.path),
+        fileName: manifestFileName(swAssets.path),
         source: JSON.stringify(swAssets.manifest),
       });
     },
@@ -105,10 +117,9 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
     transformIndexHtml: {
       order: 'post',
       handler(html: string, ctx) {
-        const manifest = serviceWorkerManifest || buildInlineManifest(ctx.bundle, base, options);
         const tags = buildInjectedTags({
           ...options,
-          serviceWorkerManifest: manifest,
+          serviceWorkerManifest: serviceWorkerAssets(ctx.bundle)?.manifest,
         });
         return {
           html,
@@ -119,37 +130,17 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
   };
 }
 
-function buildInlineManifest(
-  bundle: OutputBundleLike | undefined,
-  base: string,
-  options: ViteResourceFallbackOptions,
-): ResourceFallbackManifest | undefined {
-  const serviceWorker = normalizeServiceWorkerOptions(options.serviceWorker);
-  if (!serviceWorker.enabled) return undefined;
-  const swAssets = buildServiceWorkerAssets(options, {
-    versionSeed: bundle ? createVersionSeed(bundle) : 'vite-html',
-    assets: bundle ? collectBundleAssets(bundle, base) : [],
-    code: getServiceWorkerCode(),
-  });
-  return swAssets?.manifest;
-}
-
 function collectBundleAssets(bundle: OutputBundleLike, base: string) {
-  return Object.values(bundle).map((item) => {
-    const fileName = item.fileName;
-    return {
-      url: joinAssetPrefix(base, fileName),
-      type: item.type === 'chunk' ? ('script' as const) : inferResourceFallbackAssetType(fileName),
-    };
-  });
-}
-
-function createVersionSeed(bundle: OutputBundleLike): string {
-  return (
-    Object.values(bundle)
-      .map((item) => item.fileName)
-      .sort()
-      .join('|') || 'vite'
+  return Object.values(bundle).flatMap((item) =>
+    item.type === 'asset'
+      ? [
+          {
+            url: joinAssetPrefix(base, item.fileName),
+            type: inferResourceFallbackAssetType(item.fileName),
+            source: item.source,
+          },
+        ]
+      : [],
   );
 }
 

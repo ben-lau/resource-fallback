@@ -3,9 +3,10 @@ import type {
   ResourceFallbackManifest,
   RuntimeConfig,
 } from '../types';
-import { normalizeServiceWorkerOptions } from '../service-worker';
+import { normalizeServiceWorkerOptions } from '../internal/service-worker-options';
 import {
   cleanupOldFallbackCaches,
+  type CacheStorageLike,
   createSwRecoveryPolicy,
   type SwRecoveryPolicy,
   fetchWithFallback,
@@ -220,7 +221,8 @@ function recover(
     cacheScope: scope,
     waitUntil: (work) => ev.waitUntil(work),
     cache: options.cache,
-    caches,
+    // The native worker always supplies a Request to the recovery path.
+    caches: caches as unknown as CacheStorageLike,
     fetcher: async (request, signal) => {
       const req = request as Request;
       // Probe for inspectable status where CORS is allowed.

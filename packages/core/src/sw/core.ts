@@ -292,7 +292,7 @@ export async function fetchWithFallback(
 }
 
 export async function cleanupOldFallbackCaches(
-  caches: CacheStorageLike,
+  caches: Pick<CacheStorageLike, 'keys' | 'delete'>,
   manifest: ResourceFallbackManifest,
   scope = '/',
   retainedVersions: ReadonlySet<string> = new Set(),

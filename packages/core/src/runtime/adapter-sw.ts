@@ -1,5 +1,5 @@
 import type { NormalizedServiceWorkerOptions, RuntimeConfig } from '../types';
-import { normalizeServiceWorkerOptions } from '../service-worker';
+import { normalizeServiceWorkerOptions } from '../internal/service-worker-options';
 import type { HookBus } from './hooks';
 import type { Logger } from './logger';
 

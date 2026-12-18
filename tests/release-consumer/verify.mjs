@@ -25,6 +25,7 @@ assert.ok(runtime.includes('__RF__'));
 const base = 'http://primary.example.invalid/';
 const origin = 'http://consumer.example.test/';
 const options = {
+  serviceWorker: true,
   rules: [
     { base, urls: ['/'], retry: { max: 0 } },
     { base: 'http://independent-assets.example.invalid/widgets/', urls: ['/widgets/'] },
@@ -75,6 +76,16 @@ if (bundler === 'vite') {
       },
     );
   });
+}
+
+const manifest = JSON.parse(await readFile(join('dist', 'manifest.json'), 'utf8'));
+assert.match(manifest.version, /^rf-/);
+for (const file of ['index.html', 'rf-sw.js']) {
+  const output = await readFile(join('dist', file), 'utf8');
+  assert.ok(
+    output.includes(`"version":"${manifest.version}"`),
+    `${file} must use the emitted manifest`,
+  );
 }
 
 const browser = await chromium.launch();

@@ -16,7 +16,7 @@ export interface CircuitOptions {
   cooldown?: number;
   /**
    * 将熔断状态持久化到 `localStorage`，让同源下多个标签页共享已挂掉的 host 信息。
-   * 其他 tab 通过 `storage` 事件实时感知变更。
+   * 其他页面在判断熔断和更新 host 状态时读取最新记录。
    * 设为 false 则仅在当前页面内存中保持熔断状态，tab 间互不影响。
    * 默认 true。存储不可用时优雅降级。
    */

@@ -50,6 +50,8 @@ At build time, Vite/Webpack plugins generate a `ResourceFallbackManifest` and em
 
 Tab configuration follows the page's manifest. Older caches stay available while a tab in the same scope uses them.
 
+The manifest version includes the contents of managed build assets, fallback rules, and SW settings. A rebuilt image or font gets a new cache version even when its filename stays the same. The application manages passthrough files from Vite's `public/` directory and external stylesheets added directly to HTML.
+
 ## Ownership model
 
 ```mermaid
