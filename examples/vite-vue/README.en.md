@@ -32,6 +32,7 @@ Uses `.invalid` domains (RFC 2606 reserved) — DNS always fails, no mock server
   base: 'http://cdn-primary.example.invalid/',  // build output URL prefix
   plugins: [
     resourceFallback({
+      defaults: { circuit: { threshold: 2, cooldown: 15_000, storageTtl: 60_000 } },
       rules: [{
         base: 'http://cdn-primary.example.invalid/',  // rule.base = Vite base
         urls: [
@@ -40,7 +41,6 @@ Uses `.invalid` domains (RFC 2606 reserved) — DNS always fails, no mock server
           '/',                                          // origin fallback
         ],
         retry: { max: 1, baseDelay: 300, maxDelay: 1000, jitter: false },
-        circuit: { threshold: 2, cooldown: 15_000, storageTtl: 60_000 },
       }],
       debug: true,
       serviceWorker: { fallbackOnOpaque: true },

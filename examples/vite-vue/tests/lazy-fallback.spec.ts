@@ -112,16 +112,9 @@ test('circuit breaker state is visible in the UI', async ({ page }) => {
   await page.goto('/', { timeout: 60_000 });
   await expect(page.getByTestId('home-loaded')).toBeVisible({ timeout: 30_000 });
 
-  // After CDN failures, the circuit breaker table should show OPEN hosts
-  // The .invalid domains should have failed and be tracked
-  await page.waitForTimeout(2000);
-
-  // Check that circuit breaker section shows host status
-  const circuitText = await page.locator('table').allTextContents();
-  const hasCircuitEntry = circuitText.some(
-    (t) => t.includes('example.invalid') || t.includes('OPEN') || t.includes('CLOSED'),
-  );
-  expect(hasCircuitEntry).toBe(true);
+  await expect(
+    page.locator('table').getByRole('cell', { name: 'cdn-primary.example.invalid', exact: true }),
+  ).toBeVisible();
 });
 
 test('no console errors from resource-fallback runtime', async ({ page }) => {

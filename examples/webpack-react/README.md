@@ -34,6 +34,7 @@ cdn-backup.example.invalid    （DNS 必然失败）
   },
   plugins: [
     new ResourceFallbackWebpackPlugin({
+      defaults: { circuit: { threshold: 2, cooldown: 15_000, storageTtl: 60_000 } },
       rules: [{
         base: 'http://cdn-primary.example.invalid/',  // rule.base = publicPath
         urls: [
@@ -42,7 +43,6 @@ cdn-backup.example.invalid    （DNS 必然失败）
           '/',                                          // 回源
         ],
         retry: { max: 1, baseDelay: 300, maxDelay: 1000, jitter: false },
-        circuit: { threshold: 2, cooldown: 15_000, storageTtl: 60_000 },
       }],
       debug: true,
       serviceWorker: { fallbackOnOpaque: true },

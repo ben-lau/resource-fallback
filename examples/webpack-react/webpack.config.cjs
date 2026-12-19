@@ -57,6 +57,7 @@ module.exports = {
       },
     },
     new ResourceFallbackWebpackPlugin({
+      defaults: { circuit: { threshold: 2, cooldown: 15_000, storageTtl: 60_000 } },
       rules: [
         {
           base: 'http://cdn-primary.example.invalid/',
@@ -66,7 +67,6 @@ module.exports = {
             '/',
           ],
           retry: { max: 1, baseDelay: 300, maxDelay: 1000, jitter: false },
-          circuit: { threshold: 2, cooldown: 15_000, storageTtl: 60_000 },
         },
       ],
       debug: true,

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { chromium } from 'playwright';
 import * as core from '@resource-fallback/core';
 
@@ -80,13 +81,15 @@ if (bundler === 'vite') {
 
 const manifest = JSON.parse(await readFile(join('dist', 'manifest.json'), 'utf8'));
 assert.match(manifest.version, /^rf-/);
-for (const file of ['index.html', 'rf-sw.js']) {
-  const output = await readFile(join('dist', file), 'utf8');
-  assert.ok(
-    output.includes(`"version":"${manifest.version}"`),
-    `${file} must use the emitted manifest`,
-  );
-}
+const builtHtml = await readFile(join('dist', 'index.html'), 'utf8');
+assert.ok(builtHtml.includes(`"version":"${manifest.version}"`));
+const workerGlobal = { registration: { scope: origin }, addEventListener() {} };
+runInNewContext(await readFile(join('dist', 'rf-sw.js'), 'utf8'), {
+  self: workerGlobal,
+  URL,
+  location: new URL(origin),
+});
+assert.equal(workerGlobal.__RF_SW_PRELOAD__?.manifest.version, manifest.version);
 
 const browser = await chromium.launch();
 try {
