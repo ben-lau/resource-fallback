@@ -18,7 +18,7 @@ Hybrid SW is already shipped as an opt-in feature. Vite/Webpack plugins generate
 | Images, fonts, media, CSS subresources, controlled `@import` | Hybrid SW resolver (opt-in)                                           | Fetch-layer fallback in the worker             |
 | Top-level `<link rel="stylesheet">`                          | Observer                                                              | Still a page-owned DOM boundary                |
 
-This split avoids duplicate retry, event ordering issues, and breaking builder Promise semantics. The page runtime and the SW do not share one recovery state machine: page adapters delegate to `RecoveryCoordinator`, while the SW keeps its own fetch-layer resolver.
+This split avoids duplicate retry, event ordering issues, and breaking builder Promise semantics. Page recovery and the worker share candidate and retry decisions, with separate execution paths for browser loaders and fetch.
 
 ## Enable it
 

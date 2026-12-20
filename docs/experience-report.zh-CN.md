@@ -4,7 +4,7 @@
 
 > 下文若提及第三方包名，仅作能力与边界对照；具体 API 以实现时的 npm/GitHub 为准。
 
-> **文档状态：历史复盘 + 当前实现补充。** 文中明确标为 legacy / 历史的段落保留旧架构的决策背景；页面侧当前事实是 `RecoveryCoordinator` + ownership registry，Service Worker 才保留独立的 legacy `Resolver`。当前 API 和行为以源码及现行指南为准。
+> 本文记录早期设计和实现取舍。现行实现见 [Vite 集成](./guide/vite.md)、[Webpack 集成](./guide/webpack.md) 和 [Hybrid SW](./guide/service-worker.md)。
 
 ---
 

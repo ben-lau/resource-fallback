@@ -19,9 +19,9 @@ resource-fallback 通过 DOM CustomEvent 和可选 JS 函数钩子暴露运行�
 页面侧 adapter（Observer、Vite、Webpack、SystemJS）会先把失败交给 RecoveryCoordinator，再由 HookBus 派发 DOM CustomEvent。Hybrid SW 模式下，SW 通过 `postMessage` 将事件送回页面，再由页面 runtime 转发为相同的 `rf:*` 事件。
 
 - 页面侧 Coordinator 事件里的 `reason` 是 transport / coordinator 产生的 opaque failure value，类型为 `unknown`
-- SW 透传到页面的 `reason` 可能包含 resolver giveup 原因，例如 `'rules-exhausted'` 或 `'no-match'`
+- SW 透传到页面的 `reason` 可能包含 worker 的终态原因，例如 `'rules-exhausted'` 或 `'no-match'`
 - 页面侧和 SW 的 `rf:success` 都只在经历 retry / fallback 后恢复成功时触发；首轮直接成功不会触发
-- SW 在回退缓存命中后发出 \`rf:success\`，载荷包含 \`source: 'cache'\`。
+- SW 在回退缓存命中后发出 `rf:success`，载荷包含 `source: 'cache'`。
   :::
 
 ### rf:retry：同一地址重试 {#rf-retry}
@@ -34,11 +34,11 @@ resource-fallback 通过 DOM CustomEvent 和可选 JS 函数钩子暴露运行�
 
 ### rf:success：成功与 attempts {#rf-success}
 
-页面与 Hybrid SW 的 \`attempts\` 都表示同一次恢复的累计请求数，包含初始请求。SW 缓存命中的载荷带有 \`source: 'cache'\`。首次请求直接成功时不会发出恢复成功事件。
+页面与 Hybrid SW 的 `attempts` 都表示同一次恢复的累计请求数，包含初始请求。SW 缓存命中的载荷带有 `source: 'cache'`。首次请求直接成功时不会发出恢复成功事件。
 
 ### rf:error：终态与缓存恢复 {#rf-error}
 
-\`rf:error\` 表示恢复会话结束且没有可用资源。Hybrid SW 在派发终态错误前会检查回退缓存。计时规则见[超时与重试预算](./configuration.md#timeouts)。
+`rf:error` 表示恢复会话结束且没有可用资源。Hybrid SW 在派发终态错误前会检查回退缓存。计时规则见[超时与重试预算](./configuration.md#timeouts)。
 
 ### 基础监听
 
@@ -152,7 +152,7 @@ function didFallbackRun(since: number) {
 | SW 网络耗尽次数 | **仅在 SW 透传语境下**统计 `reason === 'rules-exhausted'` |
 | 熔断命中        | 结合 debug 日志或 circuit state 观测被跳过的 host         |
 
-事件次数不能直接作为失败率：一次恢复可能产生多条重试或切换事件，首轮直接成功也没有 `rf:success`。恢复成功率需要明确恢复流程的去重口径；全部资源失败率还需要全部加载的分母。SW 的 `rf:error` 之后可能返回缓存，应结合图片、字体或应用的实际加载结果判断用户侧失败。
+事件次数不能直接作为失败率：一次恢复可能产生多条重试或切换事件，首轮直接成功也没有 `rf:success`。恢复成功率需要明确恢复流程的去重口径；全部资源失败率还需要全部加载的分母。
 
 当前公开事件没有 `source` 或 `sessionId` 字段，不能靠 `reason` 猜测来源或可靠关联并发恢复。需要精确统计时，在可明确资源来源的场景单独采集，并保留该限制。
 

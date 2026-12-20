@@ -7,7 +7,7 @@ outline: 2
 
 <span id="四、本仓库内解决过的问题-背景-→-思考过程-→-解决方案" aria-hidden="true"></span>
 
-按现象找到案例，再阅读背景、分析与解决方案。各案例区分历史实现与当前行为。
+按现象找到案例，再阅读背景、分析与解决方案。案例保留当时的实现步骤。现行行为见 [Vite 集成](../guide/vite.md)、[Webpack 集成](../guide/webpack.md) 和 [Hybrid SW](../guide/service-worker.md)。
 
 | 现象                               | 先看                                       |
 | ---------------------------------- | ------------------------------------------ |
@@ -331,7 +331,7 @@ Observer 在处理 error 目标时：**若 `ownership.admit('observer', logicalK
 
 多条规则 **rule `base`** 重复时若没有 **deterministic precedence**，配置文件一半生效一半不生效。
 
-这一节描述的是 `packages/core/src/runtime/resolver.ts` 仍保留的 legacy `Resolver` 语义，当前主要服务于 SW fetch 层与历史对照。页面 runtime 已改由 `RecoveryCoordinator` + compileRuntimeConfig 管理恢复，不再直接把这套匹配顺序、reason 枚举和 circuit 组合暴露为页面契约。
+这一节记录已移除的 legacy `Resolver` 的决策背景。页面和 SW 当前共用规则编译与候选状态机。
 
 ### 思考过程（与实现对齐）
 

@@ -58,7 +58,7 @@ Use the second prefix if the backup CDN also serves the build under `/app/`. The
 
 `rf:success.detail.url` points to the recovered asset. For page-side recovery, `rf:error.detail.url` points to the current destination when the session ends. That can be a backup CDN or the origin. An entry failure UI should match the entry's [full set of candidate URLs](./runtime-events.md#degraded-ui-for-entry-failures).
 
-Hybrid SW can still find a Cache API response after exhausting network destinations. In that case, `rf:error` describes the network outcome. Check Network and the actual resource on the page to see whether the cache served it.
+Hybrid SW checks the cache after exhausting network candidates. A hit sets `rf:success.detail.source` to `'cache'`. Use the Network panel to verify the resource the page received.
 
 ## Check Hybrid Service Worker {#service-worker}
 

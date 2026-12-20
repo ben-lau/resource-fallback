@@ -4,7 +4,7 @@ title: Vite 集成
 
 # Vite 集成
 
-`@resource-fallback/vite-plugin` 是 Vite 4+ 插件，为 Vite 构建产物（同步 JS/CSS、异步 chunk）提供运行时重试与多 CDN 回退；对 `modulepreload` 失败则提供受控的错误阻止与规则闸门，不直接替换 preload URL。
+`@resource-fallback/vite-plugin` 是 Vite 4+ 插件，为 Vite 的入口脚本、异步 chunk 和样式表提供运行时重试与多 CDN 回退。动态导入仍使用 Vite 的原生预加载流程。
 
 ## 安装
 
@@ -52,17 +52,17 @@ Vite `base` 应当与 `rules[].base`（rule `base`）保持一致，确保构建
 插件先在 `configResolved` 阶段读取 Vite 最终解析后的 `base`，再和每条 `rules[].base` 做同样的尾斜杠规范化比较。
 
 - 若规范化后的 Vite `base` 与至少一条 rule `base` 相等，才会继续启用后续的 URL 改写
-- 若不匹配，则 `writeBundle` 中的动态 import 改写会直接跳过，避免把非 CDN 构建误写成外域地址
+- 未匹配的构建沿用原生动态导入
 
 ### 2. 在渲染阶段接入动态导入
 
-插件在 \`renderChunk\` 中识别浏览器 ES 构建内指向已输出 chunk 的字面量动态导入。它保留原生 \`import()\`，让 Vite 继续生成预加载依赖，并把改写纳入文件哈希和 sourcemap 的生成流程。
+插件在 `renderChunk` 中识别浏览器 ES 构建内指向已输出 chunk 的字面量动态导入。它保留原生 `import()`，让 Vite 继续生成预加载依赖，并把改写纳入文件哈希和 sourcemap 的生成流程。
 
 首轮沿用构建器解析出的地址。恢复根据该构建的资源 URL 选规则，多个规则可以共存。关停或缺少运行时时，导入仍由原生加载器执行。SSR 和库构建沿用自己的动态导入。
 
 ### 3. 按需生成 Service Worker 资源
 
-开启 \`serviceWorker\` 时，\`generateBundle\` 发出 \`rf-sw.js\` 和 \`manifest.json\`。
+开启 `serviceWorker` 时，`generateBundle` 发出 `rf-sw.js` 和 `manifest.json`。
 
 ### `window.__RF__.url(filename)` 的当前语义
 
@@ -135,7 +135,7 @@ export default defineConfig({
 | 场景                       | Vite (build/preview)                         | Vite (dev) |
 | -------------------------- | -------------------------------------------- | ---------- |
 | 同步 `<script>` / `<link>` | ✓ Observer                                   | ✓ Observer |
-| 异步 chunk（`import()`）   | ✓ `__RF__.load` + `writeBundle` 改写         | ✗          |
+| 异步 chunk（`import()`）   | ✓ 原生 `import()` 接入恢复协调器             | ✗          |
 | CSS 动态注入               | ✓ Observer                                   | ✓ Observer |
 | SystemJS（legacy bundle）  | ✓ `instantiate` hook                         | —          |
 | 图片 / 字体 / 媒体资源     | ✓ Hybrid SW（opt-in）                        | ✗          |

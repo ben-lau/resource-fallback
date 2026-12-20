@@ -4,7 +4,7 @@ title: Vite Integration
 
 # Vite Integration
 
-`@resource-fallback/vite-plugin` is a Vite 4+ plugin that provides runtime retry and multi-CDN fallback for Vite build outputs (sync JS/CSS and async chunks); for `modulepreload` failures it provides managed error suppression and rule gating, but does not replace the preload URL directly.
+`@resource-fallback/vite-plugin` is a Vite 4+ plugin that provides runtime retry and multi-CDN fallback for Vite entry scripts, async chunks, and stylesheets. Dynamic imports still use Vite's native preload pipeline.
 
 ## Installation
 
@@ -52,17 +52,17 @@ The plugin follows this build/runtime sequence:
 The plugin first reads Vite's final resolved `base` in `configResolved`, then compares it with every `rules[].base` using the same trailing-slash normalization.
 
 - If the normalized Vite `base` matches at least one rule `base`, URL rewriting stays enabled for later build steps
-- If it does not match, `writeBundle` skips the dynamic import rewrite so a non-CDN build is not rewritten into external URLs
+- Builds without a matching rule keep their native dynamic imports
 
 ### 2. Attach recovery while rendering chunks
 
-\`renderChunk\` wraps literal dynamic imports of emitted chunks in browser ES output. Vite can still see the native import when generating preload dependencies, and the transformation is included in the chunk hash and source map.
+`renderChunk` wraps literal dynamic imports of emitted chunks in browser ES output. Vite can still see the native import when generating preload dependencies, and the transformation is included in the chunk hash and source map.
 
 The initial attempt uses the URL resolved by the bundler. Recovery selects a rule using the built asset URL, so multiple rules can coexist. The native import continues to work when recovery is disabled or the runtime is unavailable. SSR and library builds keep their own import behavior.
 
 ### 3. Emit optional Service Worker assets
 
-When \`serviceWorker\` is enabled, \`generateBundle\` emits \`rf-sw.js\` and \`manifest.json\`.
+When `serviceWorker` is enabled, `generateBundle` emits `rf-sw.js` and `manifest.json`.
 
 ### Current `window.__RF__.url(filename)` semantics
 
@@ -135,7 +135,7 @@ Use `vite build && vite preview` to verify fallback. Setting `enableDev: true` i
 | Scenario                   | Vite (build/preview)                           | Vite (dev) |
 | -------------------------- | ---------------------------------------------- | ---------- |
 | Sync `<script>` / `<link>` | ✓ Observer                                     | ✓ Observer |
-| Async chunk (`import()`)   | ✓ `__RF__.load` + `writeBundle` rewrite        | ✗          |
+| Async chunk (`import()`)   | ✓ native `import()` with coordinated recovery  | ✗          |
 | CSS dynamic injection      | ✓ Observer                                     | ✓ Observer |
 | SystemJS (legacy bundle)   | ✓ `instantiate` hook                           | —          |
 | Images / fonts / media     | ✓ Hybrid SW (opt-in)                           | ✗          |

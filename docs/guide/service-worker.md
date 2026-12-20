@@ -10,7 +10,7 @@ Hybrid Service Worker（SW）是 resource-fallback 的 **opt-in** 扩展能力�
 
 Service Worker 能显著扩展资源回退的覆盖面，尤其适合 `img`、`video`、`@font-face` 字体文件、CSS `url()` 子资源和 CSS `@import` 这类 DOM Observer 不容易感知的请求。
 
-推荐采用 **Hybrid SW** 分层方案：保留现有页面 `RecoveryCoordinator` + ownership 划分，引入 SW 补齐非脚本资源和 CSS 子资源。SW 自身的 fetch 层回退仍使用独立 resolver，不与页面 adapter 混成同一状态机。
+推荐采用 **Hybrid SW** 分层方案：保留现有页面 `RecoveryCoordinator` + ownership 划分，引入 SW 补齐非脚本资源和 CSS 子资源。页面和 SW 共享候选选择与重试状态机，各自负责加载和取消。
 
 ::: info 当前实现状态
 Hybrid SW 已实现为 opt-in 能力。Vite/Webpack 插件会生成资源 manifest、输出 SW asset，并把 manifest 预置到 SW 文件中，避免图片、背景图、字体等早期子资源在 SW 尚未收到页面 `postMessage` 配置时直接透传到主 CDN。页面 runtime 仍负责注册 SW、补发配置更新，并把 SW `postMessage` 事件桥接为页面侧 `rf:*` DOM 事件。
@@ -72,7 +72,7 @@ manifest 版本包含这些构建资产的内容、回退规则和 SW 配置。�
 Observer 和 SW 不应同时处理同一个资源请求。带 `data-webpack` 的 `<script>` 由 Webpack adapter 负责；Observer 跳过这些标签。CSS chunk 的 `<link>` 虽带 `data-webpack`，但 webpack adapter 不处理 CSS，Observer 仍是 CSS chunk 的唯一安全网。
 :::
 
-页面侧的去重依赖 ownership registry：同一 `logicalKey` 先认领 owner，再由 `RecoveryCoordinator` 共享进行中的 recovery Promise；SW 则在 worker 内单独执行自己的 resolver 循环。
+页面侧的去重依赖 ownership registry：同一 `logicalKey` 先认领 owner，再由 `RecoveryCoordinator` 共享进行中的 recovery Promise；SW 在 worker 内执行网络请求，并把事件发给发起请求的页面。
 
 ### 事件桥接
 

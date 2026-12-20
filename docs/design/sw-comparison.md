@@ -41,7 +41,7 @@ installSystemJSAdapter({ config: prepared, coordinator, ownership, log });
 installSwAdapter({ config, bus, log });
 ```
 
-页面侧 adapter 现在共用的是 `RecoveryCoordinator`、ownership registry、共享的 page circuit 与 hook bus；它们不再各自直接跑同一个 `Resolver`。同一 owner + `logicalKey` 的并发恢复会复用同一个进行中的 recovery Promise，而跨 owner 的重复接管会在 ownership admission 阶段被拒绝。Service Worker 则保留独立的 fetch 层 resolver（`createSwResolver()`），只通过 manifest 与事件桥和页面协作。
+页面侧 adapter 现在共用的是 `RecoveryCoordinator`、ownership registry、共享的 page circuit 与 hook bus；它们不再各自直接跑同一个 `Resolver`。同一 owner + `logicalKey` 的并发恢复会复用同一个进行中的 recovery Promise，而跨 owner 的重复接管会在 ownership admission 阶段被拒绝。Service Worker 与页面共用规则编译和候选状态机，由 worker 自己执行 fetch、缓存回退和事件投递。
 
 `packages/core/src/runtime/observer.ts` 在捕获阶段监听 `<script>` 和 `<link rel="stylesheet">` 的 `error` 事件，并原地替换为 retry 或 fallback URL。每个替换后的标签会各自监听 `load` / `error` 来结束这次恢复尝试；它不会全局捕获 `load`。它明确不处理 `<img>`、`video`、字体文件和 CSS 内部 `url()` / `@import`。它还记录了同步 classic script 的限制：失败后再 `replaceChild` 无法让已经继续执行的后续脚本重新排序。
 
@@ -242,7 +242,7 @@ SW 注册、安装、激活、接管页面是异步流程。第一次访问页�
 2. Opaque image 验证：跨域图片使用 `no-cors` 请求，分别让 CDN 返回正常图片、404、DNS 失败，观察 SW 是否能区分并 fallback。
 3. 字体验证：用 `@font-face` 请求跨域 `.woff2`，分别配置有无 CORS header 的 fallback 源，确认可用条件。
 4. SRI 验证：给 script/style 添加 `integrity`，让 SW fallback 到内容一致和内容不一致的 URL，确认浏览器校验结果。
-5. Vite dynamic import 验证：在 SW 成功 fallback 和 SW giveup 两种情况下，观察 `import()` Promise、module map cache 和当前 `__RF__.load()` cache bust 的必要性；同时确认页面侧仍由 `writeBundle` + `es-module-lexer` + `MagicString` 改写链路接管，而不是回退到历史上的 `renderDynamicImport` / `renderBuiltUrl` 路线。
+5. Vite dynamic import 验证：在 SW 成功 fallback 和 SW giveup 两种情况下，观察 `import()` Promise 和 module map cache，确认页面在 `renderChunk` 保留原生动态导入，并验证 chunk 哈希和 source map。
 6. Webpack CSS chunk 验证：构建带独立 CSS chunk 的 async component，确认即使 SW 处理 fetch，页面侧 CSS chunk promise 兜底是否仍需要保留。
 7. 事件桥验证：SW 连续发生 retry、fallback、success、error 时，通过 `postMessage` 到页面再转发 `rf:*`，确认事件顺序、丢失情况和多个 tab 的行为。
 8. Kill switch 验证：确认 `window.__RF_DISABLE__`、query、cookie 等页面 kill switch 只影响当前页面 runtime 安装路径，不会自动注销或接管已注册 SW；若需要改变 SW 行为，应通过单独的 SW 注册 / 更新 / 配置策略实现。

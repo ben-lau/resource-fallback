@@ -16,7 +16,7 @@ Zero-mental-overhead frontend resource fallback solution. Provides runtime **ret
 - **Scripts and styles fallback** — intercepts the sync/async JS and CSS loading pipeline (Webpack chunk loader / Vite dynamic import / `<script>` & `<link>` error events)
 - **Hybrid Service Worker (opt-in)** — uses a SW to cover `img`, `@font-face`, CSS `url()`, media resources, and controlled CSS `@import`; scripts remain owned by the existing adapters
 - **Smart retry** — exponential backoff + random jitter to avoid thundering herd; configurable max retries per URL
-- **Per-host circuit breaker** — automatically skips hosts after consecutive failures reach a threshold, recovers after cooldown; cross-tab state sharing via `localStorage` + `storage` events
+- **Per-host circuit breaker** — automatically skips hosts after consecutive failures reach a threshold, recovers after cooldown; cross-tab state sharing via `localStorage`
 - **Triple page-runtime kill switch** — `window.__RF_DISABLE__` global variable / `?__rf=off` query param / `__rf_disable=1` cookie; emergency shutoff for the page runtime without a new release
 - **CSP friendly** — supports `nonce` attribute and `externalRuntime` external script mode
 - **SRI compatible** — three strategies: strip / keep / strict
@@ -187,6 +187,7 @@ Full TypeScript types: [`packages/core/src/types.ts`](packages/core/src/types.ts
 | --------------------- | --------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `rules`               | `FallbackRule[]`                  | **Required**         | Fallback rules; compilation sorts by descending `base` length so longer prefixes match first                                                   |
 | `defaults`            | `{ retry?, circuit? }`            | —                    | Default retry/circuit config for all rules                                                                                                     |
+| `timeouts`            | `{ attemptMs?, sessionMs? }`      | 30,000 / 120,000     | Per-attempt and per-session deadlines in milliseconds                                                                                          |
 | `debug`               | `boolean \| 'auto'`               | `'auto'`             | `true` always logs; `'auto'` controlled via `localStorage.__RF_DEBUG__`                                                                        |
 | `sri`                 | `'strip' \| 'keep' \| 'strict'`   | `'strip'`            | Handling `integrity` on recovery tags, including same-URL retries                                                                              |
 | `enableDev`           | `boolean`                         | `false`              | Whether to activate in dev mode                                                                                                                |
@@ -212,11 +213,11 @@ Full TypeScript types: [`packages/core/src/types.ts`](packages/core/src/types.ts
 
 > Vite's config `base` and `FallbackRule.base` share a name: call them Vite `base` vs rule `base` in prose. Vite `base` / Webpack `publicPath` should equal `rules[].base`.
 
-Three current page-side limits are important:
+Page runtime rules and state
 
 - `window.__RF__.url(filename)` always builds the initial URL from the first compiled rule's `base`; it is not circuit-aware;
 - a recovery session chooses one rule from the initial URL, then walks that rule's ordered candidates;
-- the page runtime currently creates one circuit registry, initialized from the first compiled rule's circuit options. `FallbackRule.circuit` remains public, but independent per-rule page circuits are not implemented yet.
+- Rules inherit shared host state under `defaults.circuit`. A rule that defines `FallbackRule.circuit` keeps independent state under its own `base` and inherits any unspecified options.
 
 ### RetryOptions
 
@@ -262,9 +263,9 @@ resourceFallback({
 | `cache.enabled`       | `boolean` | `true`                                                                  | Write to Cache API after a fallback network response succeeds                                                                                                                 |
 | `cache.cacheOpaque`   | `boolean` | `false`                                                                 | Whether to cache opaque responses. Disabled by default                                                                                                                        |
 
-The SW cache policy is conservative by default: only readable 2xx responses from a successful fallback are cached; setting `cacheOpaque: true` also permits caching opaque responses. The current manifest-version cache is read only after all network retry/fallback attempts are exhausted; when that cache is returned, the current implementation has already emitted `rf:error` and does not add `rf:success`. Old `resource-fallback-*` caches are cleaned when a new manifest version activates. The manifest version includes resources, fallback rules, and key SW cache policy so rule/cache changes do not keep using stale caches.
+Hybrid SW caches complete, readable 2xx responses returned by alternate URLs. Set `cacheOpaque: true` to permit caching opaque responses. Once network recovery is exhausted, the SW looks up the tab's version of the cache. A hit emits `rf:success` with `source: 'cache'`. Older caches stay available while tabs are using their versions.
 
-The SW resolver always uses an isolated in-memory circuit breaker. Even if page-side `defaults.circuit.shareAcrossTabs` is `true`, the SW does not read or write `localStorage`. If the SW fetch chain ultimately rejects, it emits `rf:error` and returns `Response.error()`, keeping the browser-visible resource behavior close to a real network error.
+SW circuit state lives in worker memory and is scoped to each release. The SW emits `rf:error` when network recovery and the cache both fail to provide a usable resource.
 
 ## Shared recovery and ownership
 
@@ -306,7 +307,7 @@ Application code can listen via `window.addEventListener('rf:fallback', (e) => {
 
 > Vite dev mode uses native ESM — dynamic import failures cannot be intercepted. Use `vite preview` or a production build to verify fallback behavior.
 > The SW cannot guarantee control over the very first page load. Early requests issued during initial HTML parsing still rely on the page runtime/adapters.
-> SW events target the page client that triggered the fetch. Only rare requests without `clientId` fall back to window broadcasting.
+> SW events target the page client that triggered the fetch.
 
 ## CSP Guide
 
@@ -348,7 +349,7 @@ Three ways to disable the page runtime without a new release:
 | Query parameter | Visit `?__rf=off`              | Temporary debugging                    |
 | Cookie          | `__rf_disable=1`               | Gateway-level disable per session/user |
 
-These switches only stop the page-runtime install/recovery path. They do **not** automatically unregister, reconfigure, or force pass-through for an already registered Service Worker. If SW behavior must change, handle that through separate SW registration / update / configuration logic.
+These switches stop page recovery and ask the matching Hybrid SW to pass through requests from this tab. See [SW operations](docs/en/guide/sw-operations.md#disable) for deployment-wide shutdown.
 
 ## Sync Script Limitations
 
@@ -470,11 +471,11 @@ Upcoming improvements, optimizations, and known limitations, sorted by priority:
 
 ### Feature Enhancements
 
-- [ ] **(High priority) Publicly configurable timeout / `retry.timeout`** — the page-side RecoveryCoordinator already has fixed 30-second per-attempt and 120-second session deadlines; a public `RetryOptions.timeout` setting is not supported. A future design must make timeout configurable without changing existing Observer, `__RF__.load`, or webpack-chunk semantics; classic `<script>` still has no native timeout API.
+- [x] **Configurable deadlines** — page recovery and Hybrid SW share `timeouts.attemptMs` and `timeouts.sessionMs`.
 - [x] **Hybrid Service Worker interception mode (opt-in)** — SW owns `image`, `font`, `media`, CSS `url()`, and controlled CSS `@import`; existing Observer/Vite/Webpack/SystemJS adapters continue to own scripts and build-tool semantics
 - [x] **Image/font resource support (SW mode)** — Hybrid SW covers `<img>`, `@font-face`, CSS background images, and media resources; browser CORS/MIME/SRI policies still apply
 - [ ] **Vite dev mode support** — Vite dev uses native ESM; dynamic import failures cannot be intercepted
-- [ ] **Per-rule circuit breaker** — currently all rules share one circuit breaker instance; cannot configure different thresholds per rule
+- [x] **Per-rule circuit breaker** — set `FallbackRule.circuit` to give a rule its own thresholds and state.
 - [ ] **Dynamic rule updates** — `install()` is one-shot; cannot add/modify rules at runtime. Consider adding `addRule()` / `removeRule()` API
 - [ ] **Rspack / esbuild plugins** — extend build tool support
 - [ ] **SSR resource prefetch fallback** — resource URL replacement for server-side rendering

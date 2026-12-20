@@ -41,7 +41,7 @@ installSystemJSAdapter({ config: prepared, coordinator, ownership, log });
 installSwAdapter({ config, bus, log });
 ```
 
-Page-side adapters now share `RecoveryCoordinator`, the ownership registry, a shared page circuit, and the hook bus; they no longer each run the same `Resolver` directly. Concurrent recovery for the same owner + `logicalKey` reuses one in-flight recovery Promise, while duplicate takeover across owners is rejected during ownership admission. The Service Worker keeps its own fetch-layer resolver (`createSwResolver()`) and cooperates with the page through manifest preload and the event bridge.
+Page-side adapters now share `RecoveryCoordinator`, the ownership registry, a shared page circuit, and the hook bus; they no longer each run the same `Resolver` directly. Concurrent recovery for the same owner + `logicalKey` reuses one in-flight recovery Promise, while duplicate takeover across owners is rejected during ownership admission. The Service Worker shares rule compilation and candidate selection with the page and handles its own fetches, cache reads, and event delivery.
 
 `packages/core/src/runtime/observer.ts` captures `error` for `<script>` and `<link rel="stylesheet">` in the capture phase, then replaces with retry or fallback URLs. Each replacement tag listens to its own `load`/`error` to settle that recovery attempt; the Observer does not globally capture `load`. It does **not** handle `<img>`, `video`, fonts, or CSS internal `url()`/`@import`. It documents sync classic script limits: after failure, `replaceChild` cannot reorder scripts that already continued executing.
 
@@ -213,7 +213,7 @@ This checklist started as the pre-ship minimum spike plan. It is kept here both 
 2. **Opaque image**: no-cors cross-origin image — normal, 404, DNS fail — can SW distinguish and fallback?
 3. **Font**: `@font-face` cross-origin `.woff2` with/without CORS on fallback
 4. **SRI**: script/style with `integrity` — fallback to matching vs mismatched hash
-5. **Vite dynamic import**: SW success vs giveup — `import()` Promise, module map, `__RF__.load` cache bust still needed? Also verify the current handoff still comes from `writeBundle` + `es-module-lexer` + `MagicString`, not the earlier `renderDynamicImport` / `renderBuiltUrl` experiments.
+5. **Vite dynamic import**: observe the `import()` Promise and module map. Verify that `renderChunk` preserves the native import and that the output includes the transformed chunk hash and source map.
 6. **Webpack CSS chunk**: async component with separate CSS chunk — is page-side CSS promise patch still required with SW?
 7. **Event bridge**: SW retry/fallback/success/error → `postMessage` → `rf:*` — order, loss, multi-tab
 8. **Kill switch**: confirm that `__RF_DISABLE__`, query flags, and cookies only affect the current page runtime installation path; they do not automatically unregister or take control over an already registered SW. If SW behavior must change, that needs separate SW registration / update / configuration handling.

@@ -59,9 +59,9 @@ Vite 的配置项 `base` 与 `FallbackRule.base` 同名：文中分别称为 Vit
 
 ## 超时与重试预算 {#timeouts}
 
-\`timeouts.attemptMs\` 和 \`timeouts.sessionMs\` 适用于页面与 Hybrid SW，分别默认 **30,000 毫秒**和 **120,000 毫秒**。会话预算包含退避等待。Observer 在浏览器报告原始加载错误后开始计时。
+`timeouts.attemptMs` 和 `timeouts.sessionMs` 适用于页面与 Hybrid SW，分别默认 **30,000 毫秒**和 **120,000 毫秒**。会话预算包含退避等待。Observer 在浏览器报告原始加载错误后开始计时。
 
-fetch 或样式表超时后，本次尝试会先取消，再按预算继续。仍可能在后台执行的脚本或原生动态导入超时后会结束本次恢复。模块求值异常交由应用处理。\`retry.max\` 表示每个 URL 可再尝试的次数。
+fetch 或样式表超时后，本次尝试会先取消，再按预算继续。仍可能在后台执行的脚本或原生动态导入超时后会结束本次恢复。模块求值异常交由应用处理。`retry.max` 表示每个 URL 可再尝试的次数。
 
 ## CircuitOptions：熔断配置 {#circuitoptions}
 

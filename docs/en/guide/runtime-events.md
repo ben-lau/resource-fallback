@@ -19,7 +19,7 @@ resource-fallback exposes DOM CustomEvents and optional JS function hooks for mo
 Page-side adapters (Observer, Vite, Webpack, SystemJS) hand failures to the RecoveryCoordinator, and the HookBus emits the DOM events. In Hybrid SW mode, the SW posts events back to the page, and the page runtime re-emits the same `rf:*` names.
 
 - For page Coordinator events, `ErrorEvent.reason` is an opaque `unknown` failure value from the transport/coordinator.
-- For SW-bridged events, `reason` may include resolver giveup reasons such as `'rules-exhausted'` or `'no-match'`.
+- For SW-bridged events, `reason` may include terminal recovery reasons such as `'rules-exhausted'` or `'no-match'`.
 - Both the page and the SW emit `rf:success` only after retry/fallback recovery succeeds; an initial first-try success does not emit it.
 - A successful SW cache recovery emits `rf:success` with `source: 'cache'`.
   :::
@@ -34,7 +34,7 @@ Page-side adapters (Observer, Vite, Webpack, SystemJS) hand failures to the Reco
 
 ### rf:success: success and attempts {#rf-success}
 
-Page recovery and Hybrid SW count the total attempts, including the original request. A cache hit includes \`source: 'cache'\`. A healthy initial request emits no recovery success event.
+Page recovery and Hybrid SW count the total attempts, including the original request. A cache hit includes `source: 'cache'`. A healthy initial request emits no recovery success event.
 
 ### rf:error: terminal failure and cached recovery {#rf-error}
 
@@ -178,7 +178,7 @@ Public events currently expose neither `source` nor `sessionId`. Do not infer th
 
 SW events are bridged to the same `rf:*` events on the page that triggered the fetch (`clientId`).
 
-Reason strings such as `rules-exhausted` / `no-match` should stay explicitly scoped to those SW-bridged resolver events, not to page-side `rf:error` as a general API contract.
+The worker provides diagnostic reasons such as `rules-exhausted` and `no-match`.
 
 ## HookBus and adapter relationship
 

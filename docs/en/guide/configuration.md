@@ -59,9 +59,9 @@ Current page-side rule and circuit behavior is more specific than the public typ
 
 ## Timeout and retry budgets {#timeouts}
 
-\`timeouts.attemptMs\` and \`timeouts.sessionMs\` apply to both page recovery and Hybrid SW. The defaults are **30,000 ms** per attempt and **120,000 ms** per session, including backoff. Observer's session starts when the browser reports the original error.
+`timeouts.attemptMs` and `timeouts.sessionMs` apply to both page recovery and Hybrid SW. The defaults are **30,000 ms** per attempt and **120,000 ms** per session, including backoff. Observer's session starts when the browser reports the original error.
 
-After a fetch or stylesheet timeout, the runtime cancels the attempt before continuing. A timeout stops recovery for imports and script loaders that can still execute later. Native module evaluation errors are returned to the application. \`retry.max\` gives the additional attempts per URL.
+After a fetch or stylesheet timeout, the runtime cancels the attempt before continuing. A timeout stops recovery for imports and script loaders that can still execute later. Native module evaluation errors are returned to the application. `retry.max` gives the additional attempts per URL.
 
 ## CircuitOptions: circuit breakers {#circuitoptions}
 

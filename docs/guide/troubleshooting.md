@@ -58,7 +58,7 @@ outline: [2, 3]
 
 `rf:success.detail.url` 指向恢复成功的资源。页面侧 `rf:error.detail.url` 指向终止时的当前候选，可能是备用 CDN 或源站。入口降级界面应匹配同一入口的[完整候选 URL](./runtime-events.md#入口失败降级-ui)。
 
-Hybrid SW 的网络候选耗尽后仍可能命中 Cache API。此时 `rf:error` 表示网络链路失败。结合 Network 和页面里的实际资源状态，确认用户是否已经拿到缓存响应。
+Hybrid SW 的网络候选耗尽后仍可能命中 Cache API。检查 `rf:success.detail.source` 是否为 `'cache'`，并在 Network 面板核对实际资源。
 
 ## 检查 Hybrid Service Worker {#service-worker}
 

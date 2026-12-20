@@ -7,7 +7,7 @@ outline: 2
 
 <span id="iv-problems-solved-in-this-repo-background-→-thinking-→-solution" aria-hidden="true"></span>
 
-Find a case by its symptom, then read the context, analysis, and solution. Each case distinguishes historical and current behavior.
+Find a case by its symptom, then read the context, analysis, and solution. The cases preserve earlier implementations. Current behavior is covered in [Vite](../guide/vite.md), [Webpack](../guide/webpack.md), and [Hybrid SW](../guide/service-worker.md).
 
 | Symptom                                                  | Start here                                          |
 | -------------------------------------------------------- | --------------------------------------------------- |
@@ -269,7 +269,7 @@ Product requirements:
 2. **Skip dead fallback hosts**
 3. **Don't mis-route odd URLs** via accidental url-prefix match
 
-This section describes the legacy `Resolver` semantics still present in `packages/core/src/runtime/resolver.ts`, now mainly relevant to the SW fetch layer and historical comparisons. The page runtime has moved to `RecoveryCoordinator` + compiled config, so it no longer exposes this exact match order, reason enum, or circuit composition as page API.
+This section records the decisions behind the removed legacy `Resolver`. The page and SW now share rule compilation and candidate selection.
 
 ### Thinking
 

@@ -29,7 +29,7 @@ pnpm up -D @resource-fallback/webpack-plugin
 | Circuit options came from the first compiled rule | Move shared settings to `defaults.circuit` and override a rule with `FallbackRule.circuit` |
 | `__RF__.url()` skips open hosts                   | It only constructs the initial URL from the first compiled rule                            |
 | Build-config hooks survive serialization          | Use DOM events; live hooks only in the first manual install                                |
-| Page and SW attempts both count total requests    | Apply the separate [event definitions](./runtime-events.md#rf-success)                     |
+| Page and SW counted attempts differently          | Both use [total attempts](./runtime-events.md#rf-success)                                  |
 | Every first-try success emits success             | Only network success after retry/fallback emits it                                         |
 
 Historical changelog entries describe their releases. Use matching-version guides/source when diagnosing current behavior.

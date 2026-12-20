@@ -16,7 +16,7 @@
 - **脚本与样式回退** — JS 与 CSS 的同步/异步加载链路拦截（Webpack chunk loader / Vite dynamic import / `<script>` & `<link>` error 事件）
 - **Hybrid Service Worker（opt-in）** — 通过 SW 补齐 `img`、`@font-face`、CSS `url()`、媒体资源和受控 CSS `@import` 的资源回退；脚本仍由现有 adapter 负责
 - **智能重试** — 指数退避 + 随机抖动，避免失败风暴；可配置每个 URL 的最大重试次数
-- **per-host 熔断器** — 连续失败达阈值后自动跳过该 host，冷却后恢复；通过 `localStorage` + `storage` 事件实现跨标签页状态共享
+- **per-host 熔断器** — 连续失败达阈值后自动跳过该 host，冷却后恢复；通过 `localStorage` 跨标签页共享熔断状态
 - **三重页面运行时 Kill Switch** — `window.__RF_DISABLE__` 全局变量 / `?__rf=off` 查询参数 / `__rf_disable=1` Cookie，线上紧急关停页面 runtime 无需发版
 - **CSP 友好** — 支持 `nonce` 属性与 `externalRuntime` 外链模式
 - **SRI 兼容** — 可选 strip / keep / strict 三种策略
@@ -187,6 +187,7 @@ module.exports = {
 | --------------------- | --------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
 | `rules`               | `FallbackRule[]`                  | **必填**             | 回退规则数组；编译时按 `base` 长度降序排序，匹配时优先更长前缀                                    |
 | `defaults`            | `{ retry?, circuit? }`            | —                    | 所有规则的默认重试/熔断配置                                                                       |
+| `timeouts`            | `{ attemptMs?, sessionMs? }`      | 30,000 / 120,000     | 单次尝试与整个会话的超时（毫秒）                                                                  |
 | `debug`               | `boolean \| 'auto'`               | `'auto'`             | `true` 始终打印日志；`'auto'` 通过 `localStorage.__RF_DEBUG__` 控制                               |
 | `sri`                 | `'strip' \| 'keep' \| 'strict'`   | `'strip'`            | 创建恢复标签时对 `integrity` 的处理，包括同地址重试                                               |
 | `enableDev`           | `boolean`                         | `false`              | 开发模式下是否启用                                                                                |
@@ -348,7 +349,7 @@ resourceFallback({
 | 查询参数 | 访问 `?__rf=off`               | 临时排查问题                     |
 | Cookie   | `__rf_disable=1`               | 网关按会话/用户维度禁用          |
 
-这些开关只会停止**页面 runtime** 的安装 / 恢复路径；它们**不会**自动注销、改配或强制穿透一个已经注册好的 Service Worker。若要改变 SW 行为，需要单独处理 SW 的注册 / 更新 / 配置策略。
+这些开关停止页面恢复，并通知匹配的 Hybrid SW 放行当前标签页。发布级停用见 [SW 运维](docs/guide/sw-operations.md#disable)。
 
 ## 同步脚本限制
 
@@ -470,7 +471,7 @@ pnpm add "https://pkg.pr.new/ben-lau/resource-fallback/@resource-fallback/core@m
 
 ### 功能增强
 
-- [ ] **（高优先级）公开可配置的超时 / `retry.timeout`** — 页面侧 RecoveryCoordinator 已有固定的单次 30 秒、session 120 秒超时；尚未支持公开的 `RetryOptions.timeout` 配置。后续需要在不改变现有 Observer、`__RF__.load`、webpack chunk 语义的前提下，设计可配置的超时策略；经典 `<script>` 无原生超时 API，仍需单独权衡。
+- [x] **可配置的超时** — 页面与 Hybrid SW 共享 `timeouts.attemptMs` 和 `timeouts.sessionMs`。
 - [x] **Hybrid Service Worker 拦截模式（opt-in）** — SW 负责 `image`、`font`、`media`、CSS `url()` 和受控 CSS `@import`；现有 Observer/Vite/Webpack/SystemJS adapter 继续负责 script 与构建器语义
 - [x] **图片/字体资源支持（SW 模式）** — 已在 Hybrid SW 中覆盖 `<img>`、`@font-face`、CSS 背景图和媒体资源；仍需满足浏览器 CORS/MIME/SRI 等安全策略
 - [ ] **Vite dev 模式支持** — 当前 Vite dev 使用原生 ESM，动态 import 失败无法拦截
