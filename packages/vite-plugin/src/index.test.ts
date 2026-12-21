@@ -71,6 +71,23 @@ describe('Vite production build', () => {
     expect(server).not.toContain('__RF__');
   });
 
+  it('keeps the emitted client chunk compatible with an ESM target before optional chaining', async () => {
+    const bundle = await build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      base,
+      build: { target: 'safari13', minify: false, write: false },
+      plugins: [resourceFallback({ rules })],
+    });
+    if (!('output' in bundle)) throw new Error('expected a single build output');
+    const entry = bundle.output.find((file) => file.type === 'chunk' && file.isEntry);
+    if (entry?.type !== 'chunk') throw new Error('expected an entry chunk');
+    expect(entry.code).toContain('loadImport');
+    expect(entry.code).toMatch(/import\(["']\.\/lazy-[^"']+\.js["']\)/);
+    expect(entry.code).not.toMatch(/\?\.|\?\?|\bglobalThis\b/);
+  });
+
   it('uses the same content-sensitive release version in HTML and the worker', async () => {
     const plugin = resourceFallback({ rules, serviceWorker: true });
     let image = '<svg width="16"/>';

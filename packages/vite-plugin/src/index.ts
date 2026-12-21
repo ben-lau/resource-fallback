@@ -100,14 +100,15 @@ export default function resourceFallback(options: ViteResourceFallbackOptions): 
           const fileName = posix.normalize(posix.join(chunkDir, imp.n));
           if (!dynamicChunks.has(fileName)) continue;
 
-          // Keep the import visible to Vite's preload analysis and callable without RF.
+          // This hook can run after target lowering. Keep the wrapper compatible
+          // with older ESM targets and the native import visible to Vite.
           const specifier = JSON.stringify(imp.n);
           const builtUrl = JSON.stringify(joinAssetPrefix(base, fileName));
           source.appendLeft(
             imp.ss,
-            `((load) => globalThis.__RF__?.loadImport?.(new URL(${specifier}, import.meta.url).href, load, ${builtUrl}) ?? load())(() => `,
+            `(function(load){var rf=typeof window!=="undefined"&&window.__RF__;return rf&&typeof rf.loadImport==="function"?rf.loadImport(new URL(${specifier},import.meta.url).href,load,${builtUrl}):load()})(function(){return `,
           );
-          source.appendLeft(imp.se, ')');
+          source.appendLeft(imp.se, '})');
         }
         if (!source.hasChanged()) return;
         return { code: source.toString(), map: source.generateMap({ hires: true }) };

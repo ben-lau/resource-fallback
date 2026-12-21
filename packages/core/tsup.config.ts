@@ -18,11 +18,14 @@ export default defineConfig([
     splitting: false,
     shims: true,
   },
-  // 2) Browser runtime: a single self-contained ES2020 IIFE shipped to the page.
+  // 2) Browser runtime: ES2019 syntax with native dynamic import.
   {
     entry: { runtime: 'src/runtime/entry.ts' },
     format: ['iife'],
-    target: 'es2020',
+    target: 'es2019',
+    esbuildOptions(options) {
+      options.supported = { ...options.supported, 'dynamic-import': true };
+    },
     outDir: 'dist',
     outExtension: () => ({ js: '.iife.js' }),
     sourcemap: false,

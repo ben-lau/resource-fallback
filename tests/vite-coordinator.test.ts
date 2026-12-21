@@ -109,14 +109,31 @@ describe('vite coordinator transport', () => {
     control.dispose();
   });
 
-  it('surfaces an evaluation exception without importing the module again', async () => {
-    const error = new TypeError('application initialisation failed');
+  it.each([
+    'application initialisation failed',
+    'Load failed',
+    'NetworkError when attempting to fetch resource.',
+  ])('surfaces an evaluation exception without replaying it (%s)', async (message) => {
+    const error = new TypeError(message);
     const importer = vi.fn().mockRejectedValue(error);
     const { target, control } = createRuntime(importer);
     try {
       const load = target.load as (filename: string) => Promise<unknown>;
       await expect(load('assets/broken.js')).rejects.toBe(error);
       expect(importer).toHaveBeenCalledOnce();
+    } finally {
+      control.dispose();
+    }
+  });
+
+  it('recovers from the WebKit module MIME error when a CDN serves HTML', async () => {
+    const error = new TypeError("'text/html' is not a valid JavaScript MIME type.");
+    const importer = vi.fn().mockRejectedValueOnce(error).mockResolvedValueOnce({ default: 'A' });
+    const { target, control } = createRuntime(importer, undefined, 0);
+    try {
+      const load = target.load as (filename: string) => Promise<unknown>;
+      await expect(load('assets/a.js')).resolves.toEqual({ default: 'A' });
+      expect(importer.mock.calls).toEqual([[cdn1 + 'assets/a.js'], [cdn2 + 'assets/a.js']]);
     } finally {
       control.dispose();
     }

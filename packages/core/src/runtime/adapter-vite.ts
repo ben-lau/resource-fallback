@@ -55,7 +55,9 @@ export function createViteTransport(
 function isModuleLoadError(error: unknown): boolean {
   return (
     error instanceof TypeError &&
-    /^(?:Failed to fetch dynamically imported module:|error loading dynamically imported module:|Importing a module script failed\.?$)/i.test(
+    // Match module-loader diagnostics. A generic fetch rejection can escape
+    // from module evaluation with the same message and no stack.
+    /^(?:Failed to fetch dynamically imported module:|error loading dynamically imported module:|Importing a module script failed\.?$|'[^']*' is not a valid JavaScript MIME type\.?$)/i.test(
       error.message,
     )
   );

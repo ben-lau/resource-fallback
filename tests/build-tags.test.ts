@@ -4,6 +4,12 @@ import { JSDOM } from 'jsdom';
 import { buildInjectedTags, defineConfig, getRuntimeCode } from '../packages/core/src/index';
 
 describe('buildInjectedTags', () => {
+  it('ships an inline runtime without optional chaining or nullish coalescing', () => {
+    const code = getRuntimeCode();
+    expect(code).not.toMatch(/\?\.|\?\?/);
+    expect(code).toContain('import(');
+  });
+
   it('allows the injected runtime to dispose and install again', () => {
     const dom = new JSDOM(`<script>${getRuntimeCode()}</script>`, {
       runScripts: 'dangerously',
