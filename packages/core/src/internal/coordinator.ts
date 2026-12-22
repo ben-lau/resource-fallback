@@ -216,11 +216,11 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
 
   async function execute(ruleForSession: PreparedRule): Promise<void> {
     while (!settled && state && state.phase !== 'done') {
-      state = beginAttempt(state);
       currentUrl = state.currentUrl;
       const result = await attempt(request.transport, state, deps.attemptTimeoutMs);
       if (settled || !state) return;
 
+      if (result.ok || result.failure.kind !== 'ownership-conflict') state = beginAttempt(state);
       if (result.ok) {
         const transition = transitionAfterSuccess(state);
         state = transition.state;
@@ -244,13 +244,14 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
       return false;
     }
     const exhausted = state.attemptOnUrl + 1 > ruleForSession.retry.max;
-    if (exhausted && failure.kind !== 'execution' && failure.kind !== 'aborted') {
+    const skipped = failure.kind === 'ownership-conflict';
+    if (exhausted && !skipped && failure.kind !== 'execution' && failure.kind !== 'aborted') {
       circuit.recordFailure(hostOf(currentUrl));
     }
     const transition = transitionAfterFailure(
       state,
       failure,
-      openHosts(ruleForSession, circuit),
+      { has: (host) => circuit.isOpen(host) },
       ruleForSession,
       deps.random,
     );
@@ -275,7 +276,7 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
         event: {
           from: transition.action.from,
           to: transition.action.url,
-          reason: 'retry-budget-exhausted',
+          reason: skipped ? failure.kind : 'retry-budget-exhausted',
         },
       });
       await wait(transition.action.delay);
@@ -338,7 +339,7 @@ function createSession<T>(request: RecoveryRequest<T>, deps: SessionDeps): InFli
           initialUrl: currentState.initialUrl,
           url: currentState.currentUrl,
           attempt: currentState.attemptOnUrl + 1,
-          totalAttempts: currentState.totalAttempts,
+          totalAttempts: currentState.totalAttempts + 1,
           phase: currentState.phase,
         };
         Promise.resolve(transport.attempt(input, controller.signal)).then(
@@ -367,15 +368,6 @@ export function matchRecoveryRule(
   return config.rules.find((rule) => url.startsWith(rule.base));
 }
 
-function openHosts(rule: PreparedRule, circuit: CircuitHealth): ReadonlySet<string> {
-  const hosts = new Set<string>();
-  for (const url of rule.urls) {
-    const host = hostOf(url);
-    if (host && circuit.isOpen(host)) hosts.add(host);
-  }
-  return hosts;
-}
-
 function failureFromThrown(error: unknown): AttemptFailure {
   if (isAttemptFailure(error)) return error;
   if (isAbortError(error)) return { kind: 'aborted', error };
@@ -402,6 +394,7 @@ const FAILURE_KINDS = new Set<FailureKind>([
   'csp',
   'execution',
   'load-error',
+  'ownership-conflict',
   'aborted',
   'unknown',
 ]);

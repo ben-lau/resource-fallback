@@ -130,7 +130,7 @@ function createWebpackTransport(
       if (signal.aborted) return Promise.resolve({ ok: false, failure: { kind: 'aborted' } });
       const admission = ownership.admit('webpack', urlResourceKey(input.url));
       if (admission.kind === 'denied') {
-        return Promise.resolve({ ok: false, failure: { kind: 'aborted' } });
+        return Promise.resolve({ ok: false, failure: { kind: 'ownership-conflict' } });
       }
       return new Promise((resolve) => {
         let done = false;

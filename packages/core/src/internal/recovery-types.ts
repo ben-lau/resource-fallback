@@ -10,6 +10,7 @@ export type FailureKind =
   | 'csp'
   | 'execution'
   | 'load-error'
+  | 'ownership-conflict'
   | 'aborted'
   | 'unknown';
 
@@ -52,7 +53,7 @@ export interface RecoveryTransition {
   readonly action: RecoveryAction;
 }
 
-export type OpenCircuitHosts = ReadonlySet<string>;
+export type OpenCircuitHosts = Pick<ReadonlySet<string>, 'has'>;
 
 export type RandomSource = () => number;
 

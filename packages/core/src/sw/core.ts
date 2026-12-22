@@ -60,7 +60,6 @@ export interface FetchWithFallbackOptions {
   manifest: ResourceFallbackManifest;
   runtimeConfig?: Omit<RuntimeConfig, 'rules'>;
   cache: SwCacheOptions;
-  fallbackOnOpaque?: boolean;
   fetcher: (request: SwRequestLike, signal: AbortSignal) => Promise<Response>;
   caches?: CacheStorageLike;
   emit: (type: SwEventType, event: SwEvent) => void;
@@ -222,7 +221,7 @@ export async function fetchWithFallback(
         Math.min(deadlines.attemptMs, remaining),
         request.signal,
       );
-      if (isUsableNetworkResponse(response, url, options.fallbackOnOpaque === true)) {
+      if (response.ok || response.type === 'opaque') {
         circuit?.recordSuccess(hostOf(url));
         if (state?.recovered) {
           options.emit('success', { url, attempts: state.totalAttempts });
@@ -248,13 +247,10 @@ export async function fetchWithFallback(
     if (!rule || !state || !circuit) break;
     if (state.attemptOnUrl >= rule.retry.max) circuit.recordFailure(hostOf(url));
 
-    const open = new Set(
-      rule.urls.map((candidate) => hostOf(candidate)).filter((host) => circuit.isOpen(host)),
-    );
     const next = transitionAfterFailure(
       state,
       { kind: failureKind, error: lastError },
-      open,
+      { has: (host) => circuit.isOpen(host) },
       rule,
       Math.random,
     );
@@ -350,24 +346,6 @@ function lookupUrl(url: string, baseUrl: string): string {
     return new URL(url, baseUrl).href.split('#', 1)[0];
   } catch {
     return url;
-  }
-}
-
-function isUsableNetworkResponse(
-  response: Response,
-  url: string,
-  fallbackOnOpaque: boolean,
-): boolean {
-  if (response.type === 'opaque') return !(fallbackOnOpaque && !isSameOriginUrl(url));
-  return response.ok;
-}
-
-function isSameOriginUrl(url: string): boolean {
-  try {
-    const base = typeof location !== 'undefined' ? location.href : 'http://localhost/';
-    return new URL(url, base).origin === new URL(base).origin;
-  } catch {
-    return false;
   }
 }
 

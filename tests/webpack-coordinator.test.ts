@@ -10,6 +10,7 @@ import {
   createOwnershipRegistry,
   type OwnershipRegistry,
 } from '../packages/core/src/internal/ownership';
+import { urlResourceKey } from '../packages/core/src/internal/resource-identity';
 import {
   createWebpackRecovery,
   installWebpackAdapter,
@@ -176,6 +177,46 @@ describe('webpack coordinator transport', () => {
       expect([key, chunkId, fetchPriority]).toEqual(['app:42', 42, 'high']);
     }
     control.dispose();
+  });
+
+  it('continues to the next mirror when another loader owns a candidate', async () => {
+    const origin = 'https://origin.example.com/';
+    const config = compileRuntimeConfig({
+      rules: [
+        {
+          base: cdn1,
+          urls: [cdn1, cdn2, origin],
+          retry: { max: 1, baseDelay: 0 },
+        },
+      ],
+    });
+    const circuit = createCircuit();
+    const onSuccess = vi.fn();
+    const onRetry = vi.fn();
+    const coordinator = createRecoveryCoordinator({
+      config,
+      circuit,
+      bus: createHookBus({ onSuccess, onRetry }, createLogger(false)),
+    });
+    const ownership = createOwnershipRegistry();
+    ownership.admit('observer', urlResourceKey(cdn2 + 'a.js'));
+    const recover = createWebpackRecovery({ coordinator, ownership });
+    const nativeLoad = vi.fn<NonNullable<WebpackRequireLike['l']>>((url, done) => {
+      done({ type: url.startsWith(origin) ? 'load' : 'error', target: { src: url } });
+    });
+    const event = await new Promise((done) => {
+      recover({ runtime: {}, url: cdn1 + 'a.js', done, load: nativeLoad });
+    });
+
+    expect(event).toMatchObject({ type: 'load' });
+    expect(nativeLoad.mock.calls.map(([url]) => url)).toEqual([
+      cdn1 + 'a.js',
+      cdn1 + 'a.js',
+      origin + 'a.js',
+    ]);
+    expect(onRetry).toHaveBeenCalledExactlyOnceWith({ url: cdn1 + 'a.js', attempt: 1 });
+    expect(circuit.recordFailure).toHaveBeenCalledExactlyOnceWith('cdn1.example.com');
+    expect(onSuccess).toHaveBeenCalledWith({ url: origin + 'a.js', attempts: 3 });
   });
 
   it('loads the same chunk key independently for two webpack runtimes', async () => {

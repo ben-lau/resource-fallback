@@ -180,7 +180,11 @@ describe('sw core', () => {
         cache: { enabled: false, cacheOpaque: false },
         fetcher: async (_request, signal) => {
           signals.push(signal);
-          if (signals.length === 1) return new Promise(() => {});
+          if (signals.length === 1) {
+            return new Promise<Response>((_resolve, reject) => {
+              signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+            });
+          }
           return new Response('fallback');
         },
         emit() {},
@@ -314,26 +318,6 @@ describe('sw core', () => {
     expect(seen).toEqual([cdn + 'assets/logo.png', origin + 'assets/logo.png']);
   });
 
-  it('can treat cross-origin opaque responses as fallback failures', async () => {
-    const opaque = new Response('', { status: 200 });
-    Object.defineProperty(opaque, 'type', { value: 'opaque' });
-    const fetcher = vi.fn(async (request: Request) => {
-      if (request.url.startsWith(origin)) return new Response('origin-image', { status: 200 });
-      return opaque;
-    });
-
-    const response = await fetchWithFallback(new Request(cdn + 'assets/logo.png'), {
-      manifest,
-      cache: { enabled: false, cacheOpaque: false },
-      fallbackOnOpaque: true,
-      fetcher,
-      emit: () => {},
-    });
-
-    expect(await response.text()).toBe('origin-image');
-    expect(fetcher).toHaveBeenCalledTimes(2);
-  });
-
   it('posts sw events only to the fetch client when clientId is available', async () => {
     const target = { postMessage: vi.fn() };
     const other = { postMessage: vi.fn() };
@@ -447,7 +431,6 @@ describe('sw core', () => {
     const response = await fetchWithFallback(requestLike(cdn + 'assets/logo.png', 'image'), {
       manifest,
       cache: { enabled: false, cacheOpaque: false },
-      fallbackOnOpaque: false,
       fetcher,
       emit: () => {},
     });
@@ -470,7 +453,6 @@ describe('sw core', () => {
     const response = await fetchWithFallback(requestLike(cdn + 'assets/logo.png', 'image'), {
       manifest,
       cache: { enabled: false, cacheOpaque: false },
-      fallbackOnOpaque: false,
       fetcher,
       emit: (type) => events.push(type),
     });
@@ -494,7 +476,6 @@ describe('sw core', () => {
     const response = await fetchWithFallback(requestLike(cdn + 'assets/logo.png', 'image'), {
       manifest,
       cache: { enabled: false, cacheOpaque: false },
-      fallbackOnOpaque: false,
       fetcher,
       emit: (type) => events.push(type),
     });
@@ -518,7 +499,6 @@ describe('sw core', () => {
     const response = await fetchWithFallback(requestLike(cdn + 'assets/logo.png', 'image'), {
       manifest,
       cache: { enabled: false, cacheOpaque: false },
-      fallbackOnOpaque: false,
       fetcher,
       emit: (type) => events.push(type),
     });

@@ -58,8 +58,9 @@ export function transitionAfterFailure(
   }
   if (failure.kind === 'execution') return terminal(state, { kind: 'error', failure });
 
+  const skipped = failure.kind === 'ownership-conflict';
   const nextAttempt = state.attemptOnUrl + 1;
-  if (nextAttempt <= rule.retry.max) {
+  if (!skipped && nextAttempt <= rule.retry.max) {
     return {
       state: {
         ...state,
@@ -95,7 +96,7 @@ export function transitionAfterFailure(
       kind: 'fallback',
       from: state.currentUrl,
       url: nextUrl,
-      delay: backoff(1, rule.retry, random),
+      delay: skipped ? 0 : backoff(1, rule.retry, random),
     },
   };
 }
