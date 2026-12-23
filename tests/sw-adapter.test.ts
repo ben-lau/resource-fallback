@@ -105,7 +105,7 @@ describe('sw adapter', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(register).toHaveBeenCalledWith('/rf-sw.js', { scope: '/', updateViaCache: 'none' });
+    expect(register).toHaveBeenCalledWith(scriptURL, { scope, updateViaCache: 'none' });
     expect(postMessage).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'RF_SW_CONFIG',
@@ -113,6 +113,30 @@ describe('sw adapter', () => {
         serviceWorker: expect.objectContaining({ enabled: true, path: '/rf-sw.js' }),
       }),
     );
+  });
+
+  it('registers the worker on the page origin when HTML declares a CDN base', () => {
+    const base = document.createElement('base');
+    base.href = 'https://cdn.example.com/assets/';
+    document.head.append(base);
+    const register = vi.fn(async () => ({ scope }));
+    mockServiceWorkerNavigator(register);
+
+    try {
+      const control = installSwAdapter({
+        config: {
+          rules: manifest.rules,
+          serviceWorker: true,
+          serviceWorkerManifest: manifest,
+        },
+        bus: createHookBus({}, createLogger(false)),
+        log: createLogger(false),
+      });
+      expect(register).toHaveBeenCalledWith(scriptURL, { scope, updateViaCache: 'none' });
+      control.dispose();
+    } finally {
+      base.remove();
+    }
   });
 
   it('bridges service worker messages to the existing hook bus', () => {

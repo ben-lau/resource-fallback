@@ -206,6 +206,7 @@ export interface BuildInjectedTagsOptions extends PluginOptions {
   webpackChunkLoadingGlobals?: string[];
 }
 
+/** @deprecated Compatibility type from the retired resolver. Observe recovery through RuntimeHooks. */
 export type ResolveResult =
   | { kind: 'retry'; url: string; delay: number; attempt: number }
   | { kind: 'fallback'; url: string; delay: number; from: string; attempt: number }

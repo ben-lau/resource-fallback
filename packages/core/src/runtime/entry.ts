@@ -1,4 +1,4 @@
-import { compileRuntimeConfig, type PreparedRuntimeConfig } from '../internal/config';
+import { compileRuntimeConfig } from '../internal/config';
 import {
   createRecoveryCoordinator,
   matchRecoveryRule,
@@ -97,6 +97,8 @@ export function install(config: InstallOptions): void {
 
   // Validate before wiring adapters so a failed install leaves a retryable stub.
   const prepared = compileRuntimeConfig(config);
+  const defaultBase = config.rules?.[0]?.base;
+  const resolveUrl = (filename: string) => resolveBuiltUrl(defaultBase, filename);
   const log = createLogger(config.debug);
   const bus = createHookBus(config.hooks, log);
   const ownership = createOwnershipRegistry();
@@ -143,7 +145,7 @@ export function install(config: InstallOptions): void {
       coordinator,
       ownership,
       target: g as unknown as Record<string, unknown>,
-      resolveUrl: (filename) => resolveBuiltUrl(prepared, filename),
+      resolveUrl,
     });
     controls.push(viteCtl);
     const systemJsCtl = installSystemJSAdapter({
@@ -171,7 +173,7 @@ export function install(config: InstallOptions): void {
     lifecycle.add(() => observerCtl.dispose());
     lifecycle.add(() => coordinator.dispose());
 
-    g.url = (filename) => resolveBuiltUrl(prepared, filename);
+    g.url = resolveUrl;
     g.internal = internal;
     g.installed = true;
     g.dispose = () => lifecycle.dispose();
@@ -190,9 +192,8 @@ export function install(config: InstallOptions): void {
   }
 }
 
-function resolveBuiltUrl(config: PreparedRuntimeConfig, filename: string): string {
+function resolveBuiltUrl(prefix: string | undefined, filename: string): string {
   if (!filename || /^https?:\/\//.test(filename) || filename[0] === '/') return filename;
-  const prefix = config.rules[0]?.base;
   return prefix ? joinAssetPrefix(prefix, filename) : filename;
 }
 

@@ -58,8 +58,8 @@ export function installSwAdapter(deps: SwAdapterDeps): SwAdapterControl {
   const stopSync = syncController(target, message);
 
   container
-    .register(options.path, {
-      scope: options.scope,
+    .register(script, {
+      scope,
       updateViaCache: 'none' as ServiceWorkerUpdateViaCache,
     })
     .then((registration) => {
@@ -106,10 +106,13 @@ function getWorkerTarget(options: NormalizedServiceWorkerOptions): WorkerTarget 
   try {
     const container = navigator.serviceWorker;
     if (!container) return;
+    const documentBase = new URL(document.baseURI);
+    const base =
+      documentBase.origin === window.location.origin ? documentBase : window.location.href;
     return {
       container,
-      script: new URL(options.path, document.baseURI).href,
-      scope: new URL(options.scope, window.location.href).href,
+      script: new URL(options.path, base).href,
+      scope: new URL(options.scope, base).href,
     };
   } catch {
     return;

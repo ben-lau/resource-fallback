@@ -266,6 +266,24 @@ describe('entry (install)', () => {
     expect(g.url('assets/chunk.js')).toBe(cdn1 + 'assets/chunk.js');
   });
 
+  it('uses the first declared base for bare filenames instead of the longest rule', async () => {
+    const imported = vi.fn(async (url: string) => url);
+    setViteImportModule(imported);
+    const nested = cdn2 + 'independent/assets/';
+    install({
+      rules: [
+        { base: cdn1, urls: [cdn1] },
+        { base: nested, urls: [nested] },
+      ],
+    });
+
+    const runtime = getGlobal();
+    expect(runtime.url('assets/chunk.js')).toBe(cdn1 + 'assets/chunk.js');
+    await expect(runtime.load!('assets/chunk.js')).resolves.toBe(cdn1 + 'assets/chunk.js');
+    await expect(runtime.load!(nested + 'widget.js')).resolves.toBe(nested + 'widget.js');
+    expect(imported.mock.calls).toEqual([[cdn1 + 'assets/chunk.js'], [nested + 'widget.js']]);
+  });
+
   it('kill-switch: install with __RF_DISABLE__ skips wiring', () => {
     (window as unknown as Record<string, unknown>).__RF_DISABLE__ = true;
 
