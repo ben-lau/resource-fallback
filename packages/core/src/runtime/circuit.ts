@@ -104,37 +104,59 @@ export function createCircuitBreaker(
 ): CircuitBreaker {
   let memory: StoredStateMap = Object.create(null);
   let sharing = opts.shareAcrossTabs;
+  let lastRaw: string | null | undefined;
 
   function load(): StoredStateMap {
     if (!sharing) return memory;
+    let raw: string | null;
     try {
-      const stored = JSON.parse(localStorage.getItem(key) ?? 'null') as StoredStateMap | null;
-      const current: StoredStateMap = Object.create(null);
-      const cutoff = Date.now() - opts.storageTtl;
+      raw = localStorage.getItem(key);
+    } catch {
+      sharing = false;
+      return memory;
+    }
+
+    if (raw !== lastRaw) {
+      memory = parseSharedState(raw);
+      lastRaw = raw;
+    }
+    const cutoff = Date.now() - opts.storageTtl;
+    for (const host in memory) {
+      const { updatedAt } = memory[host];
+      if (updatedAt !== undefined && updatedAt < cutoff) delete memory[host];
+    }
+    return memory;
+  }
+
+  function parseSharedState(raw: string | null): StoredStateMap {
+    const current: StoredStateMap = Object.create(null);
+    if (!raw) return current;
+    try {
+      const stored = JSON.parse(raw) as StoredStateMap | null;
       for (const [host, state] of Object.entries(stored ?? {})) {
         if (
           state &&
           Number.isInteger(state.fails) &&
           state.fails > 0 &&
           Number.isFinite(state.openedAt) &&
-          (state.updatedAt === undefined || state.updatedAt >= cutoff)
+          (state.updatedAt === undefined || Number.isFinite(state.updatedAt))
         ) {
           current[host] = state;
         }
       }
-      memory = current;
     } catch {
-      // Shared storage is optional. Keep the last usable state in memory.
-      sharing = false;
+      // The next write repairs the record. Other tabs can also replace it.
     }
-    return memory;
+    return current;
   }
 
   function save(): void {
     if (!sharing) return;
     try {
-      if (Object.keys(memory).length) localStorage.setItem(key, JSON.stringify(memory));
-      else localStorage.removeItem(key);
+      const raw = Object.keys(memory).length ? JSON.stringify(memory) : null;
+      if (raw === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, raw);
+      lastRaw = raw;
     } catch {
       sharing = false;
     }

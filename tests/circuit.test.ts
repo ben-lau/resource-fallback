@@ -150,6 +150,37 @@ describe('circuit', () => {
     expect(failingTab.isOpen('shared.com')).toBe(false);
   });
 
+  it('resumes cross-tab sharing after a corrupt record is replaced', () => {
+    const options = { ...CIRCUIT_DEFAULTS, threshold: 1 };
+    const breaker = createCircuitBreaker(options);
+    localStorage.setItem('__rf_circuit__', '{broken');
+    expect(breaker.isOpen('shared.com')).toBe(false);
+
+    const otherTab = createCircuitBreaker(options);
+    otherTab.recordFailure('shared.com');
+
+    expect(breaker.isOpen('shared.com')).toBe(true);
+    breaker.recordSuccess('shared.com');
+    expect(otherTab.isOpen('shared.com')).toBe(false);
+  });
+
+  it('parses a shared record once while checking multiple hosts', () => {
+    const options = { ...CIRCUIT_DEFAULTS, threshold: 1 };
+    const writer = createCircuitBreaker(options);
+    writer.recordFailure('first.com');
+    writer.recordFailure('second.com');
+    const reader = createCircuitBreaker(options);
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      expect(reader.isOpen('first.com')).toBe(true);
+      expect(reader.isOpen('unseen.com')).toBe(false);
+      expect(reader.isOpen('second.com')).toBe(true);
+      expect(parse).toHaveBeenCalledTimes(1);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
   it('expires known entries even when another host is updated in the meantime', () => {
     vi.useFakeTimers();
     try {
