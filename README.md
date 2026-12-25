@@ -215,7 +215,7 @@ module.exports = {
 
 当前页面侧有三个容易误解的限制：
 
-- `window.__RF__.url(filename)` 只使用第一条已编译规则的 `base` 构造首轮 URL，不感知熔断状态；
+- `window.__RF__.url(filename)` 只使用配置中声明的第一条规则的 `base` 构造首轮 URL，不感知熔断状态；
 - 一次恢复会先根据初始 URL 选中一条规则，再沿该规则的有序候选继续 retry / fallback；
 - 未设置 `FallbackRule.circuit` 的规则按 host 共享 `defaults.circuit` 的状态。设置该字段后，规则按自身 `base` 隔离状态，并继承未覆盖的默认选项。
 

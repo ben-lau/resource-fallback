@@ -44,7 +44,7 @@ Vite's config `base` and `FallbackRule.base` share a name: call them Vite `base`
 
 Current page-side rule and circuit behavior is more specific than the public type suggests:
 
-- `window.__RF__.url(filename)` builds the initial URL from the first compiled rule's `base`; it is not circuit-aware;
+- `window.__RF__.url(filename)` builds the initial URL from the first declared rule's `base`; it is not circuit-aware;
 - a recovery session first selects one rule from the initial URL, then walks that rule's ordered `urls` candidates;
 - Rules without a `FallbackRule.circuit` override share host state under `defaults.circuit`. A rule with that field stores state separately under its own `base` and inherits any unspecified options.
 

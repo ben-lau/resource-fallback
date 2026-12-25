@@ -31,7 +31,7 @@ Packages declare support for Vite `>=4` and Node `>=18`. Regular CI runs unit te
 
 ## Browsers and runtime modes
 
-The runtime IIFE targets ES2020 and uses native dynamic `import()`. The SystemJS adapter does not automatically transpile the runtime to legacy syntax; SystemJS integration does not imply support for IE or every older browser.
+The runtime IIFE uses ES2019 syntax and preserves native dynamic `import()`. It also needs browser APIs such as `AbortController`. The SystemJS adapter does not automatically transpile the runtime to legacy syntax; SystemJS integration does not imply support for IE or every older browser.
 
 | Environment               | Current status                                                                |
 | ------------------------- | ----------------------------------------------------------------------------- |

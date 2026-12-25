@@ -143,7 +143,7 @@ SW registration is async. Early requests during initial HTML parsing may complet
 
 ### Opaque responses
 
-Cross-origin images often use `no-cors`. SW may only see opaque responses without readable status. By default opaque responses are **not** treated as failure. With `fallbackOnOpaque`, the SW first probes with CORS: readable non-2xx responses trigger retry/fallback, while a CORS failure downgrades to `no-cors` and accepts the opaque response. Therefore this option does not guarantee fallback for every opaque HTTP error.
+Cross-origin images often use `no-cors`. SW may only see opaque responses without readable status. By default opaque responses are **not** treated as failure. With `fallbackOnOpaque`, the SW first probes with CORS: readable non-2xx responses trigger retry/fallback, while a CORS failure downgrades to `no-cors` and accepts the opaque response. A CDN that rejects the probe can receive a second, no-cors request. The status of the opaque response remains unreadable.
 
 ### SW persistence during development
 

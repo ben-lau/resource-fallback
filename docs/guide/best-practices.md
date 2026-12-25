@@ -39,7 +39,7 @@ Vite 项目的 rule `base` 必须对齐 Vite `base`；Webpack 项目的 rule `ba
 - rule `base` 与 `urls` 可以不同：`base` 是首轮前缀，`urls` 是回退链
 - 最后一个 `urls` 条目通常指向同源回源，避免主 CDN 故障时再次命中 CDN
 - 编译阶段会按 `base` 长度降序排序规则，较长前缀优先匹配
-- `window.__RF__.url(filename)` 只会使用**第一条已编译规则**的 `base` 构造首轮 URL，不感知熔断状态
+- `window.__RF__.url(filename)` 只会使用**配置中声明的第一条规则**的 `base` 构造首轮 URL，不感知熔断状态
 - 页面侧一次 recovery session 会先按首轮 URL 选中一条规则，再沿该规则自己的 `urls` 候选链继续 retry / fallback
 - 未设置 `FallbackRule.circuit` 的规则按 host 共享 `defaults.circuit` 的状态。设置该字段后，规则按自身 `base` 隔离状态，并继承未覆盖的默认选项。
 

@@ -102,7 +102,7 @@ Vite 构建集成，详见 [Vite 集成](../guide/vite.md)：
 
 页面 runtime 的规则与状态
 
-- `window.__RF__.url(filename)` 只会使用第一条已编译规则的 `base` 构造首轮 URL，不会跳过已熔断 host；
+- `window.__RF__.url(filename)` 只会使用配置中声明的第一条规则的 `base` 构造首轮 URL，不会跳过已熔断 host；
 - 规则会先按 `base` 长度降序编译；恢复开始后，RecoveryCoordinator 会根据初始 URL 选中一条规则，并沿该规则的有序候选继续恢复；
 - 未设置 `FallbackRule.circuit` 的规则按 host 共享 `defaults.circuit` 的状态。设置该字段后，规则按自身 `base` 隔离状态，并继承未覆盖的默认选项。
 

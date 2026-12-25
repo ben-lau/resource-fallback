@@ -24,13 +24,13 @@ console.table(
 );
 ```
 
-For `scope: '/app/'`, the default script is `/app/rf-sw.js` on the page origin. Verify it returns JavaScript, not HTML. `ready` alone does not prove the expected worker controls this page; inspect `controller`.
+For `scope: '/app/'`, the default script is `/app/rf-sw.js` on the page origin. Verify that it returns JavaScript, then inspect `controller` to identify the worker controlling the page. A cross-origin `<base>` leaves SW script and scope resolution relative to the page URL.
 
 ## Updates and caches {#updates}
 
 1. Deploy generated `rf-sw.js` and its manifest with the same application build.
 2. Registration uses `updateViaCache: 'none'` and calls `registration.update()`; still inspect actual installation/activation in Application tools.
-3. A page sends its version when the controller changes. The SW stores tab configuration and bypass state in a scope-specific Cache Storage entry so it can recover after a worker restart. `cache.enabled` controls resource responses separately.
+3. A page sends its version when the controller changes. The SW stores tab configuration and bypass state in a scope-specific Cache Storage entry so it can recover after a worker restart. `cache.enabled` controls resource responses separately. After a worker restart, a tab's first eligible requests share one configuration lookup.
 4. After receiving page configuration, the SW checks clients in its scope before retiring caches. Keep serving immutable hashed files from older releases while their pages are still open.
 5. Test existing and new tabs, first and controlled visits, and cold and warm caches. Cache hits emit `rf:success` with `source: 'cache'`.
 

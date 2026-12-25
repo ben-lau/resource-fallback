@@ -24,7 +24,7 @@ Automatic plugin injection serializes configuration and drops function values. F
 
 ## url(filename) and load(filename) {#loading}
 
-`url(filename)` prefixes bare filenames with the first compiled rule's base. Rules are sorted by descending base length. Absolute http(s) URLs and paths starting with `/` remain unchanged. This method neither checks circuits nor performs a request.
+`url(filename)` prefixes bare filenames with the first declared rule's base. Recovery matches the longest applicable base prefix. Absolute http(s) URLs and paths starting with `/` remain unchanged. This method neither checks circuits nor performs a request.
 
 `load(filename)` is installed by the Vite adapter for rewritten dynamic imports and returns a module Promise. Terminal recovery rejects and may emit `rf:error` first. Do not assume this method exists when a kill switch is active.
 

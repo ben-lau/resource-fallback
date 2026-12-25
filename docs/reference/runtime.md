@@ -24,7 +24,7 @@ console.log(window.__RF__?.installed);
 
 ## url(filename) 与 load(filename) {#loading}
 
-`url(filename)` 对裸文件名使用第一条已编译规则的 base；规则按 base 长度降序排列。绝对 http(s) 地址或以 `/` 开头的路径保持原样。该方法不感知熔断，也不执行网络请求。
+`url(filename)` 对裸文件名使用配置中声明的第一条规则的 base；恢复匹配独立使用最长的 base 前缀。绝对 http(s) 地址或以 `/` 开头的路径保持原样。该方法不感知熔断，也不执行网络请求。
 
 `load(filename)` 由 Vite adapter 安装，用于改写后的动态导入，返回模块 Promise。恢复失败时 reject，且可能先派发 `rf:error`。Kill Switch 下不应假设此方法可用。
 

@@ -31,7 +31,7 @@ description: 区分构建器的支持声明、示例依赖、浏览器运行要�
 
 ## 浏览器与运行模式
 
-runtime IIFE 的编译目标为 ES2020，并使用原生动态 `import()`。SystemJS adapter 不会把整段 runtime 自动降级为旧浏览器语法，因此不能由“支持 SystemJS”推导出 IE 等旧环境支持。
+runtime IIFE 使用 ES2019 语法，并保留原生动态 `import()`。浏览器还需提供 `AbortController` 等运行时 API。SystemJS adapter 不会把整段 runtime 自动降级为旧浏览器语法，因此不能由“支持 SystemJS”推导出 IE 等旧环境支持。
 
 | 环境                      | 当前状态                                       |
 | ------------------------- | ---------------------------------------------- |

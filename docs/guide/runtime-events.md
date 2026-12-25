@@ -30,11 +30,11 @@ resource-fallback 通过 DOM CustomEvent 和可选 JS 函数钩子暴露运行�
 
 ### rf:fallback：切换候选 {#rf-fallback}
 
-`from` 和 `to` 是切换前后的地址。一次恢复可以切换多个候选，因此事件次数不等于受影响资源数。
+`from` 和 `to` 是切换前后的地址。一次恢复可以切换多个候选，因此事件次数不等于受影响资源数。Webpack 遇到被另一适配器占用的候选时会继续选择下一个地址。
 
 ### rf:success：成功与 attempts {#rf-success}
 
-页面与 Hybrid SW 的 `attempts` 都表示同一次恢复的累计请求数，包含初始请求。SW 缓存命中的载荷带有 `source: 'cache'`。首次请求直接成功时不会发出恢复成功事件。
+页面与 Hybrid SW 的 `attempts` 都表示同一次恢复中实际开始的加载次数，包含初始请求。SW 缓存命中的载荷带有 `source: 'cache'`。首次请求直接成功时不会发出恢复成功事件。
 
 ### rf:error：终态与缓存恢复 {#rf-error}
 

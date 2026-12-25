@@ -30,11 +30,11 @@ Page-side adapters (Observer, Vite, Webpack, SystemJS) hand failures to the Reco
 
 ### rf:fallback: change candidate {#rf-fallback}
 
-`from` and `to` identify the previous and next URL. A single recovery can switch several candidates, so switch count is not affected-resource count.
+`from` and `to` identify the previous and next URL. A single recovery can switch several candidates, so switch count is not affected-resource count. Webpack advances to another candidate when a different adapter already owns the selected URL.
 
 ### rf:success: success and attempts {#rf-success}
 
-Page recovery and Hybrid SW count the total attempts, including the original request. A cache hit includes `source: 'cache'`. A healthy initial request emits no recovery success event.
+Page recovery and Hybrid SW count the load attempts that started, including the original request. A cache hit includes `source: 'cache'`. A healthy initial request emits no recovery success event.
 
 ### rf:error: terminal failure and cached recovery {#rf-error}
 

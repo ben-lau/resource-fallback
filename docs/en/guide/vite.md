@@ -58,7 +58,7 @@ The plugin first reads Vite's final resolved `base` in `configResolved`, then co
 
 `renderChunk` wraps literal dynamic imports of emitted chunks in browser ES output. Vite can still see the native import when generating preload dependencies, and the transformation is included in the chunk hash and source map.
 
-The initial attempt uses the URL resolved by the bundler. Recovery selects a rule using the built asset URL, so multiple rules can coexist. The native import continues to work when recovery is disabled or the runtime is unavailable. SSR and library builds keep their own import behavior.
+The initial attempt uses the URL resolved by the bundler. Recovery selects a rule using the built asset URL, so multiple rules can coexist. The native import continues to work when recovery is disabled or the runtime is unavailable. SSR and library builds keep their own import behavior. Module-load failures such as a CDN returning HTML can enter fallback. Exceptions raised during evaluation go back to the caller so the module is evaluated once.
 
 ### 3. Emit optional Service Worker assets
 
@@ -66,7 +66,7 @@ When `serviceWorker` is enabled, `generateBundle` emits `rf-sw.js` and `manifest
 
 ### Current `window.__RF__.url(filename)` semantics
 
-`window.__RF__.url(filename)` only joins the filename with the **first compiled rule** `base` to build the initial URL. It does not inspect circuit state or skip hosts at page runtime.
+`window.__RF__.url(filename)` only joins the filename with the **first declared rule** `base` to build the initial URL. It does not inspect circuit state or skip hosts at page runtime.
 
 ### Current `window.__RF__.load(filename)` recovery semantics
 

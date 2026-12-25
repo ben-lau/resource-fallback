@@ -27,7 +27,8 @@ pnpm up -D @resource-fallback/webpack-plugin
 | RegExp / 函数匹配规则              | 使用 string `base`，与构建前缀对齐                                        |
 | 用页面 `reason` 字符串判定失败类型 | 按 `rf:retry` / `rf:fallback` 判断恢复是否发生；页面 reason 为 unknown    |
 | 熔断选项取自第一条已编译规则       | 公共选项移到 `defaults.circuit`，通过 `FallbackRule.circuit` 覆盖单条规则 |
-| `__RF__.url()` 会跳过熔断 host     | 它只按第一条已编译规则构造首轮 URL                                        |
+| `__RF__.url()` 会跳过熔断 host     | 按声明顺序的第一条规则构造首轮 URL                                        |
+| 裸文件名曾按最长规则构造首轮 URL   | 将默认前缀对应的规则放在首位，或传入完整 URL                              |
 | 构建配置 hooks 可序列化            | 自动注入使用 DOM 事件；live hooks 仅在首次手动安装时传入                  |
 | 页面和 SW 的 attempts 口径不同     | 两边都使用[累计尝试次数](./runtime-events.md#rf-success)                  |
 | 每次首次成功都会派发 success       | 当前只在经历 retry/fallback 后网络成功时派发                              |

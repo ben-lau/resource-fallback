@@ -103,7 +103,7 @@ SW 事件会优先按 `FetchEvent.clientId` 定向投递，避免多标签页串
 
 图片和 CSS 背景图常以 `no-cors` 发起，SW 可能只能看到 opaque response，无法读取真实 status。默认不会把 opaque response 当失败，以避免跳过本来可用的跨源图片。
 
-开启 `fallbackOnOpaque` 后，SW 对 no-cors 请求先尝试 cors 模式探测真实状态码；如果 CORS 可用且响应为非 2xx，就进入 retry/fallback。CORS 不可用时自动降级回 no-cors，并接受 opaque，此时只有网络级失败能触发 fallback。
+开启 `fallbackOnOpaque` 后，SW 对 no-cors 请求先尝试 cors 模式探测真实状态码；如果 CORS 可用且响应为非 2xx，就进入 retry/fallback。CORS 不可用时自动降级回 no-cors，并接受 opaque，此时只有网络级失败能触发 fallback。未启用 CORS 的候选会先尝试探测，再发起 no-cors 请求。
 
 ### 缓存策略
 

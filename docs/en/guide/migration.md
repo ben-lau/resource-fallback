@@ -27,7 +27,8 @@ pnpm up -D @resource-fallback/webpack-plugin
 | RegExp / function rule matching                   | Use a string `base` aligned with the build prefix                                          |
 | Branch on page reason strings                     | Use retry/fallback events to establish recovery; page reason is unknown                    |
 | Circuit options came from the first compiled rule | Move shared settings to `defaults.circuit` and override a rule with `FallbackRule.circuit` |
-| `__RF__.url()` skips open hosts                   | It only constructs the initial URL from the first compiled rule                            |
+| `__RF__.url()` skips open hosts                   | It builds the initial URL from the first declared rule                                     |
+| Bare filenames used the longest rule prefix       | Put the default rule first or pass a complete URL                                          |
 | Build-config hooks survive serialization          | Use DOM events; live hooks only in the first manual install                                |
 | Page and SW counted attempts differently          | Both use [total attempts](./runtime-events.md#rf-success)                                  |
 | Every first-try success emits success             | Only network success after retry/fallback emits it                                         |

@@ -102,7 +102,7 @@ Vite build integration — see [Vite Integration](../guide/vite.md):
 
 Page runtime rules and state
 
-- `window.__RF__.url(filename)` always builds the initial URL from the first compiled rule's `base`; it does not skip circuit-open hosts;
+- `window.__RF__.url(filename)` always builds the initial URL from the first declared rule's `base`; it does not skip circuit-open hosts;
 - rules are compiled with longer `base` prefixes first, and once recovery starts the RecoveryCoordinator picks one rule from the initial URL and walks that rule's ordered candidates;
 - Rules without a `FallbackRule.circuit` override share host state under `defaults.circuit`. A rule with that field stores state separately under its own `base` and inherits any unspecified options.
 

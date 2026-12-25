@@ -215,7 +215,7 @@ Full TypeScript types: [`packages/core/src/types.ts`](packages/core/src/types.ts
 
 Page runtime rules and state
 
-- `window.__RF__.url(filename)` always builds the initial URL from the first compiled rule's `base`; it is not circuit-aware;
+- `window.__RF__.url(filename)` always builds the initial URL from the first declared rule's `base`; it is not circuit-aware;
 - a recovery session chooses one rule from the initial URL, then walks that rule's ordered candidates;
 - Rules inherit shared host state under `defaults.circuit`. A rule that defines `FallbackRule.circuit` keeps independent state under its own `base` and inherits any unspecified options.
 

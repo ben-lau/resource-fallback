@@ -24,13 +24,13 @@ console.table(
 );
 ```
 
-以 `scope: '/app/'` 为例，默认脚本应为 `/app/rf-sw.js`，并由页面源站提供。核对 Network 中该 URL 返回脚本而非 HTML。`ready` 不等于当前页面已受预期 SW 控制，仍需检查 `controller`。
+以 `scope: '/app/'` 为例，默认脚本应为 `/app/rf-sw.js`，并由页面源站提供。核对 Network 中该 URL 返回脚本。页面使用跨源 `<base>` 时，runtime 以页面 URL 解析 SW 脚本和 scope。`ready` 不等于当前页面已受预期 SW 控制，仍需检查 `controller`。
 
 ## 更新与缓存 {#updates}
 
 1. 发布新产物时一并部署插件生成的 `rf-sw.js` 与 manifest，保持它们来自同一次构建。
 2. runtime 注册时设置 `updateViaCache: 'none'` 并调用 `registration.update()`；仍需在 Application 面板核对实际安装和激活状态。
-3. 页面会在控制者变更时发送自身版本。SW 将标签页的配置和放行状态保存在同 scope 的 Cache Storage 中，供 worker 重启后恢复。此状态独立于 `cache.enabled` 控制的资源缓存。
+3. 页面会在控制者变更时发送自身版本。SW 将标签页的配置和放行状态保存在同 scope 的 Cache Storage 中，供 worker 重启后恢复。此状态独立于 `cache.enabled` 控制的资源缓存。worker 重启后，同一标签页首批可能受管的请求共享一次配置读取。
 4. SW 在收到页面配置后检查同 scope 的客户端，确认没有旧标签页再回收对应版本的缓存。发布时仍需保留旧版本的带 hash 资源，供尚未切换的页面访问。
 5. 分别测试旧标签页和新页面、首次访问和受控访问、冷缓存和已有缓存。缓存命中会派发带 `source: 'cache'` 的 `rf:success`。
 

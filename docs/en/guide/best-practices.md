@@ -65,7 +65,7 @@ Keep `retry.max` between 1–3. Excessive retries increase user wait time.
 Current page-side rule/circuit behavior is narrower than the public type suggests:
 
 - compilation sorts rules by descending `base` length, so longer prefixes match first;
-- `window.__RF__.url(filename)` always builds the initial URL from the first compiled rule's `base`; it is not circuit-aware;
+- `window.__RF__.url(filename)` always builds the initial URL from the first declared rule's `base`; it is not circuit-aware;
 - a page recovery session first chooses one rule from that initial URL, then walks that rule's ordered `urls` candidates;
 - Rules without a `FallbackRule.circuit` override share host state under `defaults.circuit`. A rule with that field stores state separately under its own `base` and inherits any unspecified options.
 
