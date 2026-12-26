@@ -1,5 +1,8 @@
 import type { NormalizedServiceWorkerOptions, RuntimeConfig } from '../types';
-import { normalizeServiceWorkerOptions } from '../internal/service-worker-options';
+import {
+  normalizeServiceWorkerOptions,
+  SW_CLIENT_CONFIG,
+} from '../internal/service-worker-options';
 import type { HookBus } from './hooks';
 import type { Logger } from './logger';
 
@@ -46,7 +49,8 @@ export function installSwAdapter(deps: SwAdapterDeps): SwAdapterControl {
   container.addEventListener('message', messageHandler);
 
   const message = {
-    type: 'RF_SW_CONFIG',
+    // Legacy workers interpret RF_SW_CONFIG as a global replacement.
+    type: SW_CLIENT_CONFIG,
     manifest: deps.config.serviceWorkerManifest,
     runtimeConfig: {
       defaults: deps.config.defaults,

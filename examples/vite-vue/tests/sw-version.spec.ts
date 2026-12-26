@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import { expect, test, type Page } from '@playwright/test';
 import {
   buildInjectedTags,
@@ -110,10 +110,107 @@ test('keeps each tab on its release through a worker update and restart', async 
       .not.toContain(previousCache);
     expect(await currentPage.evaluate(() => caches.keys())).toContain(foreignCache);
   } finally {
-    server.closeAllConnections();
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
+    await closeServer(server);
+  }
+});
+
+test('keeps legacy tabs on their worker until the first compatible update can activate', async ({
+  context,
+  page: legacyPage,
+}) => {
+  const legacyAsset = '/primary/legacy.svg';
+  const current = release('current');
+  // v0.3.1 accepts RF_SW_CONFIG as a global replacement and cannot transfer it.
+  let workerCode = `
+    let assets = [${JSON.stringify(legacyAsset)}];
+    self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
+    self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+    self.addEventListener('message', ({ data, ports }) => {
+      if (data?.type === 'RF_SW_CONFIG') {
+        assets = data.manifest.assets.map((asset) => new URL(asset.url, location.origin).pathname);
+      }
+      if (data === 'GET_LEGACY_ASSETS') ports[0].postMessage(assets);
+    });
+    self.addEventListener('fetch', (event) => {
+      if (assets.includes(new URL(event.request.url).pathname)) {
+        event.respondWith(fetch(event.request).then((response) =>
+          response.ok ? response : fetch('/legacy/logo.svg')));
+      }
+    });
+  `;
+  const server = createServer((req, res) => {
+    const path = new URL(req.url!, 'http://localhost').pathname;
+    res.setHeader('cache-control', 'no-store');
+    if (path === script) {
+      res.writeHead(200, { 'content-type': 'text/javascript' }).end(workerCode);
+    } else if (path === scope + 'legacy') {
+      res
+        .writeHead(200, { 'content-type': 'text/html' })
+        .end(`<!doctype html><script>navigator.serviceWorker.register('${script}')</script>`);
+    } else if (path === scope + 'current' || path === '/status') {
+      res
+        .writeHead(200, { 'content-type': 'text/html' })
+        .end(path === '/status' ? '<!doctype html><title>Worker status</title>' : current.html);
+    } else if (path === '/legacy/logo.svg' || path === '/current/logo.svg') {
+      const width = path.startsWith('/current/') ? 32 : 16;
+      res
+        .writeHead(200, { 'content-type': 'image/svg+xml' })
+        .end(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="16"/>`);
+    } else {
+      res.writeHead(503).end();
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('server did not bind');
+    const site = `http://127.0.0.1:${address.port}`;
+    await legacyPage.goto(site + scope + 'legacy');
+    await legacyPage.waitForFunction(() => navigator.serviceWorker.controller);
+    expect(await imageWidth(legacyPage, legacyAsset)).toBe(16);
+
+    const openingPage = await context.newPage();
+    await openingPage.goto(site + scope + 'current');
+    const legacyAssets = await openingPage.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const { port1, port2 } = new MessageChannel();
+          port1.onmessage = ({ data }) => {
+            port1.close();
+            resolve(data);
+          };
+          navigator.serviceWorker.controller!.postMessage('GET_LEGACY_ASSETS', [port2]);
+        }),
     );
+    expect(legacyAssets).toEqual([legacyAsset]);
+
+    workerCode = current.code;
+    await legacyPage.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await expect
+      .poll(() =>
+        legacyPage.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state),
+      )
+      .toBe('installed');
+    expect(await imageWidth(legacyPage, legacyAsset)).toBe(16);
+
+    await legacyPage.close();
+    await openingPage.close();
+    const statusPage = await context.newPage();
+    await statusPage.goto(site + '/status');
+    await expect
+      .poll(() =>
+        statusPage.evaluate(async (scope) => {
+          const registration = await navigator.serviceWorker.getRegistration(scope);
+          return registration?.active?.state === 'activated' && !registration.waiting;
+        }, scope),
+      )
+      .toBe(true);
+
+    const currentPage = await context.newPage();
+    await currentPage.goto(site + scope + 'current');
+    await expect.poll(() => imageWidth(currentPage)).toBe(32);
+  } finally {
+    await closeServer(server);
   }
 });
 
@@ -141,7 +238,7 @@ function release(version: string) {
   };
 }
 
-async function imageWidth(page: Page): Promise<number> {
+async function imageWidth(page: Page, url = primary): Promise<number> {
   return page.evaluate(
     (src) =>
       new Promise<number>((resolve) => {
@@ -150,6 +247,13 @@ async function imageWidth(page: Page): Promise<number> {
         image.onerror = () => resolve(0);
         image.src = src;
       }),
-    primary,
+    url,
+  );
+}
+
+async function closeServer(server: Server): Promise<void> {
+  server.closeAllConnections();
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
   );
 }

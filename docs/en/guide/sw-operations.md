@@ -34,6 +34,8 @@ For `scope: '/app/'`, the default script is `/app/rf-sw.js` on the page origin. 
 4. After receiving page configuration, the SW checks clients in its scope before retiring caches. Keep serving immutable hashed files from older releases while their pages are still open.
 5. Test existing and new tabs, first and controlled visits, and cold and warm caches. Cache hits emit `rf:success` with `source: 'cache'`.
 
+When upgrading from `0.3.1`, the new SW waits until pages controlled by the previous SW leave. The previous worker continues to serve those pages with their existing configuration. Managed resources on new pages get the new recovery policy once the new worker activates. Workers that support per-tab configuration can still switch immediately.
+
 Manifest version includes assets, rules, and key cache policies. Worker circuit state is independent from page localStorage.
 
 ## Disable configuration and shut down {#disable}

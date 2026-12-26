@@ -3,7 +3,10 @@ import type {
   ResourceFallbackManifest,
   RuntimeConfig,
 } from '../types';
-import { normalizeServiceWorkerOptions } from '../internal/service-worker-options';
+import {
+  normalizeWorkerRecoveryOptions,
+  SW_CLIENT_CONFIG,
+} from '../internal/service-worker-options';
 import {
   cleanupOldFallbackCaches,
   type CacheStorageLike,
@@ -16,14 +19,17 @@ import {
   shouldHandleSwRequest,
 } from './core';
 
-interface SwConfigMessage {
-  type: 'RF_SW_CONFIG';
+interface SwConfig {
   manifest: ResourceFallbackManifest;
   runtimeConfig: Omit<RuntimeConfig, 'rules'>;
-  serviceWorker: NormalizedServiceWorkerOptions;
+  serviceWorker?: NormalizedServiceWorkerOptions;
 }
 
-type SwMessage = SwConfigMessage | { type: 'RF_SW_BYPASS' };
+type SwMessage =
+  | (SwConfig & { type: typeof SW_CLIENT_CONFIG | 'RF_SW_CONFIG' })
+  | { type: 'RF_SW_BYPASS' };
+
+const UPGRADE = 'RF_SW_UPGRADE';
 
 interface ClientLike {
   id: string;
@@ -39,8 +45,8 @@ interface ServiceWorkerLike {
     get(id: string): Promise<ClientLike | undefined>;
     matchAll(options: { type: 'window'; includeUncontrolled: boolean }): Promise<ClientLike[]>;
   };
-  registration: { scope: string };
-  __RF_SW_PRELOAD__?: SwConfigMessage;
+  registration: Pick<ServiceWorkerRegistration, 'scope' | 'active' | 'installing' | 'waiting'>;
+  __RF_SW_PRELOAD__?: SwConfig;
 }
 
 interface ExtendableEventLike {
@@ -48,8 +54,8 @@ interface ExtendableEventLike {
 }
 
 interface MessageEventLike extends ExtendableEventLike {
-  data?: SwMessage;
-  source?: ClientLike;
+  data?: SwMessage | typeof UPGRADE;
+  source?: ClientLike | ServiceWorker | null;
 }
 
 interface FetchEventLike extends ExtendableEventLike {
@@ -60,26 +66,27 @@ interface FetchEventLike extends ExtendableEventLike {
 
 interface ConfiguredClient {
   manifest: ResourceFallbackManifest;
-  options: NormalizedServiceWorkerOptions;
+  options: ReturnType<typeof normalizeWorkerRecoveryOptions>;
   policy: SwRecoveryPolicy;
 }
 
 type ClientConfig = ConfiguredClient | null | undefined;
 
 const sw = self as unknown as ServiceWorkerLike;
-const scope = sw.registration.scope;
+const registration = sw.registration;
+const scope = registration.scope;
 const deployed = compile(sw.__RF_SW_PRELOAD__);
 const bindings = new Map<string, ClientConfig>();
 const restoring = new Map<string, Promise<ClientConfig>>();
 const clientCache = 'resource-fallback-clients:' + scope;
 let maintenance = Promise.resolve();
 
-function compile(data: SwConfigMessage | undefined): ConfiguredClient | undefined {
+function compile(data: SwConfig | undefined): ConfiguredClient | undefined {
   if (!data?.manifest?.version || !data.runtimeConfig) return;
   try {
     return {
       manifest: data.manifest,
-      options: data.serviceWorker || normalizeServiceWorkerOptions(true),
+      options: normalizeWorkerRecoveryOptions(data.serviceWorker),
       policy: createSwRecoveryPolicy(data.manifest, data.runtimeConfig, scope),
     };
   } catch {
@@ -90,7 +97,7 @@ function compile(data: SwConfigMessage | undefined): ConfiguredClient | undefine
 
 function getConfig(data: SwMessage | undefined): ClientConfig {
   if (data?.type === 'RF_SW_BYPASS') return null;
-  if (data?.type !== 'RF_SW_CONFIG') return undefined;
+  if (data?.type !== SW_CLIENT_CONFIG && data?.type !== 'RF_SW_CONFIG') return undefined;
   const version = data.manifest?.version;
   if (deployed && version === deployed.manifest.version) return deployed;
   for (const config of bindings.values()) {
@@ -150,8 +157,17 @@ async function persist(clientId: string, data: SwMessage): Promise<void> {
   await cleanupOldFallbackCaches(caches, deployed.manifest, scope, versions);
 }
 
-sw.addEventListener('install', (event) => {
-  (event as ExtendableEventLike).waitUntil(sw.skipWaiting());
+function postUpgrade(worker: ServiceWorker | null): void {
+  try {
+    worker?.postMessage(UPGRADE);
+  } catch {
+    // A concurrent update can make the other worker redundant.
+  }
+}
+
+sw.addEventListener('install', () => {
+  // Leave existing clients with a legacy worker until normal activation.
+  postUpgrade(registration.active);
 });
 
 sw.addEventListener('activate', (event) => {
@@ -162,7 +178,14 @@ sw.addEventListener('message', (event) => {
   const ev = event as MessageEventLike;
   const client = ev.source;
   const data = ev.data;
-  if (!client?.id || !client.url?.startsWith(scope) || !data) return;
+  if (!client || !data) return;
+  if (data === UPGRADE) {
+    const { active, installing, waiting } = registration;
+    if (client === active) ev.waitUntil(sw.skipWaiting());
+    else if (client === installing || client === waiting) postUpgrade(client);
+    return;
+  }
+  if (!('id' in client) || !client.id || !client.url?.startsWith(scope)) return;
   const config = getConfig(data);
   if (config === undefined) return;
   const id = client.id;

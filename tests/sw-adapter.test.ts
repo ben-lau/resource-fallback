@@ -108,7 +108,7 @@ describe('sw adapter', () => {
     expect(register).toHaveBeenCalledWith(scriptURL, { scope, updateViaCache: 'none' });
     expect(postMessage).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'RF_SW_CONFIG',
+        type: 'RF_SW_CLIENT_CONFIG',
         manifest,
         serviceWorker: expect.objectContaining({ enabled: true, path: '/rf-sw.js' }),
       }),
@@ -225,7 +225,7 @@ describe('sw adapter', () => {
     expect(first.postMessage).toHaveBeenCalledWith(expect.objectContaining({ manifest }));
     expect(second.postMessage).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'RF_SW_CONFIG',
+        type: 'RF_SW_CLIENT_CONFIG',
         runtimeConfig: expect.not.objectContaining({ hooks: expect.anything() }),
       }),
     );
