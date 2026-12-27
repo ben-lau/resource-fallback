@@ -81,8 +81,6 @@ if (bundler === 'vite') {
 
 const manifest = JSON.parse(await readFile(join('dist', 'manifest.json'), 'utf8'));
 assert.match(manifest.version, /^rf-/);
-const builtHtml = await readFile(join('dist', 'index.html'), 'utf8');
-assert.ok(builtHtml.includes(`"version":"${manifest.version}"`));
 const workerGlobal = { registration: { scope: origin }, addEventListener() {} };
 runInNewContext(await readFile(join('dist', 'rf-sw.js'), 'utf8'), {
   self: workerGlobal,
@@ -97,6 +95,25 @@ try {
     const page = await browser.newPage();
     try {
       page.setDefaultTimeout(15_000);
+      await page.addInitScript(() => {
+        // Observe the install call even when the bundler minifies the inline script.
+        Object.defineProperty(window, '__RF__', {
+          configurable: true,
+          set(runtime) {
+            const install = runtime.install;
+            runtime.install = function (configuration) {
+              window.__rfConsumerManifestVersion = configuration.serviceWorkerManifest?.version;
+              return install.call(this, configuration);
+            };
+            Object.defineProperty(window, '__RF__', {
+              configurable: true,
+              enumerable: true,
+              writable: true,
+              value: runtime,
+            });
+          },
+        });
+      });
       let failPrimary = scenario === 'entry-failure';
       const failed = new Set();
       const recovered = new Set();
@@ -119,6 +136,11 @@ try {
       });
 
       await page.goto(scenario === 'disabled' ? `${origin}?__rf=off` : origin);
+      assert.equal(
+        await page.evaluate(() => window.__rfConsumerManifestVersion),
+        manifest.version,
+        'HTML must install the emitted manifest version',
+      );
       await page.getByText('Entry loaded', { exact: true }).waitFor();
       if (scenario === 'disposed') await page.evaluate(() => window.__RF__.dispose());
       if (scenario === 'lazy-failure') failPrimary = true;
