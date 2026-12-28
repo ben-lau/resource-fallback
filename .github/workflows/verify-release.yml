@@ -34,7 +34,7 @@ jobs:
         run: |
           checked_out_sha=$(git rev-parse HEAD)
           if [ "$checked_out_sha" != "$RELEASE_SHA" ]; then
-            echo "::error::Workflow commit $checked_out_sha differs from release commit $RELEASE_SHA. Run Publish for tag $RELEASE_TAG."
+            echo "::error::Workflow commit $checked_out_sha differs from release commit $RELEASE_SHA. Run Release Please for tag $RELEASE_TAG."
             exit 1
           fi
           if [ -n "$RELEASE_TAG" ]; then

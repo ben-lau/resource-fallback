@@ -3,9 +3,11 @@ name: Release Please
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -22,16 +24,21 @@ jobs:
 
   verify:
     needs: release-please
-    if: needs.release-please.outputs.releases_created == 'true'
+    if: >-
+      ${{ !cancelled() && (
+        (github.event_name == 'workflow_dispatch' && github.ref_type == 'tag') ||
+        (needs.release-please.result == 'success' && needs.release-please.outputs.releases_created == 'true')
+      ) }}
     permissions:
       contents: read
     uses: ./.github/workflows/verify-release.yml
     with:
-      release-sha: ${{ needs.release-please.outputs.sha }}
-      release-tag: ${{ needs.release-please.outputs.tag }}
+      release-sha: ${{ github.event_name == 'workflow_dispatch' && github.sha || needs.release-please.outputs.sha }}
+      release-tag: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || needs.release-please.outputs.tag }}
 
   publish:
     needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
     runs-on: ubuntu-latest
     concurrency:
       group: npm-publish
