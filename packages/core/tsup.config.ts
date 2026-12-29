@@ -17,6 +17,9 @@ export default defineConfig([
     sourcemap: true,
     splitting: false,
     shims: true,
+    define: {
+      __RF_SW_BUILD__: 'undefined',
+    },
   },
   // 2) Browser runtime: ES2019 syntax with native dynamic import.
   {
@@ -33,6 +36,7 @@ export default defineConfig([
     clean: false,
     splitting: false,
     define: {
+      __RF_SW_BUILD__: 'undefined',
       __RF_VERSION__: JSON.stringify(pkg.version),
     },
     // entry.ts owns window.__RF__. A top-level var with the same name would
@@ -50,5 +54,9 @@ export default defineConfig([
     minify: true,
     clean: false,
     splitting: false,
+    define: {
+      // The worker handles validation failures at its configuration boundary.
+      __RF_SW_BUILD__: 'true',
+    },
   },
 ]);

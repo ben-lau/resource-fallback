@@ -56,6 +56,7 @@ interface ExtendableEventLike {
 interface MessageEventLike extends ExtendableEventLike {
   data?: SwMessage | typeof UPGRADE;
   source?: ClientLike | ServiceWorker | null;
+  ports: readonly MessagePort[];
 }
 
 interface FetchEventLike extends ExtendableEventLike {
@@ -157,17 +158,33 @@ async function persist(clientId: string, data: SwMessage): Promise<void> {
   await cleanupOldFallbackCaches(caches, deployed.manifest, scope, versions);
 }
 
-function postUpgrade(worker: ServiceWorker | null): void {
+function postUpgrade(worker: ServiceWorker, port?: MessagePort): void {
   try {
-    worker?.postMessage(UPGRADE);
+    worker.postMessage(UPGRADE, port ? [port] : []);
   } catch {
     // A concurrent update can make the other worker redundant.
   }
 }
 
-sw.addEventListener('install', () => {
+sw.addEventListener('install', (event) => {
   // Leave existing clients with a legacy worker until normal activation.
-  postUpgrade(registration.active);
+  const active = registration.active;
+  if (!active) return;
+  const { port1, port2 } = new MessageChannel();
+  (event as ExtendableEventLike).waitUntil(
+    new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        port1.close();
+        resolve();
+      };
+      const timer = setTimeout(finish, 1000);
+      port1.onmessage = ({ data }) => {
+        if (data === UPGRADE) sw.skipWaiting().then(finish, finish);
+      };
+      postUpgrade(active, port2);
+    }),
+  );
 });
 
 sw.addEventListener('activate', (event) => {
@@ -178,14 +195,18 @@ sw.addEventListener('message', (event) => {
   const ev = event as MessageEventLike;
   const client = ev.source;
   const data = ev.data;
-  if (!client || !data) return;
   if (data === UPGRADE) {
-    const { active, installing, waiting } = registration;
-    if (client === active) ev.waitUntil(sw.skipWaiting());
-    else if (client === installing || client === waiting) postUpgrade(client);
+    const port = ev.ports[0];
+    if (port) port.postMessage(UPGRADE);
+    else if (client) {
+      // Keep the string-only handshake used by v0.3.2.
+      const { active, installing, waiting } = registration;
+      if (client === active) ev.waitUntil(sw.skipWaiting());
+      else if (client === installing || client === waiting) postUpgrade(client);
+    }
     return;
   }
-  if (!('id' in client) || !client.id || !client.url?.startsWith(scope)) return;
+  if (!client || !data || !('id' in client) || !client.id || !client.url?.startsWith(scope)) return;
   const config = getConfig(data);
   if (config === undefined) return;
   const id = client.id;

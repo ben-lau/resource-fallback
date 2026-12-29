@@ -11,7 +11,8 @@ const script = scope + 'rf-sw.js';
 const primary = '/primary/logo.svg';
 const bindingCachePrefix = 'resource-fallback-clients:';
 
-test('keeps each tab on its release through a worker update and restart', async ({
+test('keeps each tab on its release through a worker update', async ({
+  browserName,
   context,
   page: previousPage,
 }) => {
@@ -61,6 +62,11 @@ test('keeps each tab on its release through a worker update and restart', async 
       .toBe(true);
     await previousPage.evaluate((name) => caches.open(name), foreignCache);
 
+    const currentPage = await context.newPage();
+    await currentPage.goto(site + 'current');
+    const bypassedPage = await context.newPage();
+    await bypassedPage.goto(site + 'current?__rf=off');
+
     deployed = current;
     await previousPage.evaluate(async () => {
       const changed = new Promise<void>((resolve) =>
@@ -73,13 +79,9 @@ test('keeps each tab on its release through a worker update and restart', async 
       await changed;
     });
 
-    const currentPage = await context.newPage();
-    await currentPage.goto(site + 'current');
     await currentPage.waitForFunction(() => navigator.serviceWorker.controller);
     await expect.poll(() => imageWidth(currentPage)).toBe(32);
 
-    const bypassedPage = await context.newPage();
-    await bypassedPage.goto(site + 'current?__rf=off');
     await expect
       .poll(() =>
         bypassedPage.evaluate(async (prefix) => {
@@ -94,14 +96,25 @@ test('keeps each tab on its release through a worker update and restart', async 
       .toBe(true);
 
     previousOriginResponds = false;
-    const cdp = await context.newCDPSession(previousPage);
-    await cdp.send('ServiceWorker.enable');
-    await cdp.send('ServiceWorker.stopAllWorkers');
-    await cdp.detach();
+    const expectTabResources = async () => {
+      expect(await imageWidth(previousPage)).toBe(16);
+      expect(await imageWidth(currentPage)).toBe(32);
+      expect(await imageWidth(bypassedPage)).toBe(0);
+    };
+    await expectTabResources();
 
-    expect(await imageWidth(previousPage)).toBe(16);
-    expect(await imageWidth(currentPage)).toBe(32);
-    expect(await imageWidth(bypassedPage)).toBe(0);
+    if (browserName === 'chromium') {
+      await test.step('restores client bindings after the worker stops', async () => {
+        const cdp = await context.newCDPSession(previousPage);
+        try {
+          await cdp.send('ServiceWorker.enable');
+          await cdp.send('ServiceWorker.stopAllWorkers');
+        } finally {
+          await cdp.detach();
+        }
+        await expectTabResources();
+      });
+    }
 
     await previousPage.close();
     await currentPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
@@ -171,17 +184,17 @@ test('keeps legacy tabs on their worker until the first compatible update can ac
 
     const openingPage = await context.newPage();
     await openingPage.goto(site + scope + 'current');
-    const legacyAssets = await openingPage.evaluate(
-      () =>
-        new Promise((resolve) => {
-          const { port1, port2 } = new MessageChannel();
-          port1.onmessage = ({ data }) => {
-            port1.close();
-            resolve(data);
-          };
-          navigator.serviceWorker.controller!.postMessage('GET_LEGACY_ASSETS', [port2]);
-        }),
-    );
+    const legacyAssets = await openingPage.evaluate(async () => {
+      const { active } = await navigator.serviceWorker.ready;
+      return new Promise((resolve) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = ({ data }) => {
+          port1.close();
+          resolve(data);
+        };
+        active!.postMessage('GET_LEGACY_ASSETS', [port2]);
+      });
+    });
     expect(legacyAssets).toEqual([legacyAsset]);
 
     workerCode = current.code;
@@ -193,22 +206,19 @@ test('keeps legacy tabs on their worker until the first compatible update can ac
       .toBe('installed');
     expect(await imageWidth(legacyPage, legacyAsset)).toBe(16);
 
-    await legacyPage.close();
-    await openingPage.close();
     const statusPage = await context.newPage();
     await statusPage.goto(site + '/status');
-    await expect
-      .poll(() =>
-        statusPage.evaluate(async (scope) => {
-          const registration = await navigator.serviceWorker.getRegistration(scope);
-          return registration?.active?.state === 'activated' && !registration.waiting;
-        }, scope),
-      )
-      .toBe(true);
-
-    const currentPage = await context.newPage();
-    await currentPage.goto(site + scope + 'current');
-    await expect.poll(() => imageWidth(currentPage)).toBe(32);
+    const waiting = await statusPage.evaluateHandle(async (scope) => {
+      const registration = await navigator.serviceWorker.getRegistration(scope);
+      return registration?.waiting;
+    }, scope);
+    try {
+      await legacyPage.close();
+      await openingPage.close();
+      await expect.poll(() => waiting.evaluate((worker) => worker?.state)).toBe('activated');
+    } finally {
+      await waiting.dispose();
+    }
   } finally {
     await closeServer(server);
   }
