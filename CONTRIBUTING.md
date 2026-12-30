@@ -9,7 +9,7 @@
 git clone https://github.com/ben-lau/resource-fallback.git
 cd resource-fallback
 
-# 安装依赖（需要 pnpm 和 Node >= 18）
+# 安装依赖（Node.js 版本见 .node-version）
 pnpm install
 
 # 构建所有包
@@ -33,9 +33,22 @@ pnpm build
 
 ## E2E 测试
 
+CI 使用 Chromium、WebKit 和 Firefox 验证两套生产示例。Vite 套件也覆盖 Service Worker 升级、旧标签页的版本隔离和兼容激活。
+
+本地使用与 CI 一致的 Node.js 版本。单独复测一个引擎时，可在测试命令后加 `--project=firefox`。
+
 ```bash
+pnpm build
+pnpm --filter @resource-fallback-example/vite-vue --filter @resource-fallback-example/webpack-react run build
+pnpm --filter @resource-fallback-example/vite-vue exec playwright install chromium webkit firefox
 pnpm --filter @resource-fallback-example/vite-vue test:e2e
 pnpm --filter @resource-fallback-example/webpack-react test:e2e
+```
+
+如果 macOS 27 上的 Firefox 启动时报 `Could not find profile folder`，可以给本次测试单独指定应用数据目录。 [Playwright 问题记录](https://github.com/microsoft/playwright/issues/42768)
+
+```bash
+CFFIXED_USER_HOME="$(mktemp -d)" pnpm --filter @resource-fallback-example/vite-vue test:e2e --project=firefox
 ```
 
 ## 提交规范

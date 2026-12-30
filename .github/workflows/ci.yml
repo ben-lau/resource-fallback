@@ -133,9 +133,17 @@ jobs:
           files: coverage/lcov.info
           fail_ci_if_error: false
 
-  e2e-vite:
+  e2e:
     needs: build
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [vite-vue, webpack-react]
+        browser: [chromium, webkit, firefox]
+    env:
+      EXAMPLE_PACKAGE: '@resource-fallback-example/${{ matrix.example }}'
+      E2E_BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v7
 
@@ -153,50 +161,17 @@ jobs:
           name: build-output
           path: packages
 
-      - run: pnpm --filter @resource-fallback-example/vite-vue exec playwright install --with-deps chromium
+      - run: pnpm --filter "$EXAMPLE_PACKAGE" exec playwright install --with-deps "$E2E_BROWSER"
 
-      - run: pnpm --filter @resource-fallback-example/vite-vue run build
+      - run: pnpm --filter "$EXAMPLE_PACKAGE" run build
 
-      - run: pnpm --filter @resource-fallback-example/vite-vue run test:e2e
-
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: playwright-report-vite
-          path: examples/vite-vue/playwright-report
-          retention-days: 7
-
-  e2e-webpack:
-    needs: build
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: '.node-version'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: build-output
-          path: packages
-
-      - run: pnpm --filter @resource-fallback-example/webpack-react exec playwright install --with-deps chromium
-
-      - run: pnpm --filter @resource-fallback-example/webpack-react run build
-
-      - run: pnpm --filter @resource-fallback-example/webpack-react run test:e2e
+      - run: pnpm --filter "$EXAMPLE_PACKAGE" run test:e2e --project="$E2E_BROWSER"
 
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report-webpack
-          path: examples/webpack-react/playwright-report
+          name: playwright-${{ matrix.example }}-${{ matrix.browser }}
+          path: examples/${{ matrix.example }}/test-results
           retention-days: 7
 
   docs:
@@ -227,7 +202,7 @@ jobs:
           retention-days: 7
 
   preview:
-    needs: [lint, quality, typecheck, unit-test, e2e-vite, e2e-webpack, docs]
+    needs: [lint, quality, typecheck, unit-test, e2e, docs]
     permissions:
       contents: read
     uses: ./.github/workflows/publish-preview.yml

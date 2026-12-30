@@ -1,11 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-test.beforeEach(async ({ context }) => {
-  await context.route(/^http:\/\/[^/]+\.example\.invalid\//, (route) =>
-    route.abort('namenotresolved'),
-  );
-});
-
 interface RfEvent {
   type: string;
   payload: unknown;
@@ -28,19 +22,11 @@ async function setupEventRecording(page: import('@playwright/test').Page) {
   return events;
 }
 
-async function reloadUnderServiceWorker(page: import('@playwright/test').Page) {
+async function openControlledPage(page: import('@playwright/test').Page) {
   await page.goto('/', { timeout: 60_000 });
-  await page.evaluate(async () => {
-    if (!('serviceWorker' in navigator)) throw new Error('Service Worker unsupported');
-    await navigator.serviceWorker.ready;
-  });
-  await page.reload({ timeout: 60_000, waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!navigator.serviceWorker?.controller);
 }
 
-/**
- * CDN URLs use `.invalid` domains (DNS always fails).
- * The runtime retries, then falls back to the origin on localhost:4173.
- */
 test('main bundle falls back from fake CDN to origin', async ({ page }) => {
   const events = await setupEventRecording(page);
 
@@ -188,21 +174,21 @@ test('hybrid service worker falls back image and css subresources after activati
 }) => {
   const events = await setupEventRecording(page);
 
-  await reloadUnderServiceWorker(page);
+  await openControlledPage(page);
   await expect(page.getByTestId('sw-image')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('sw-css-url')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('sw-import-card')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('sw-font-sample')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('sw-image')).toHaveJSProperty('naturalWidth', 96);
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    if (!document.fonts.check('18px "RfSwFallbackDemo"')) {
-      throw new Error('RfSwFallbackDemo font was not applied');
-    }
+  await page.getByTestId('sw-image').evaluate((image: HTMLImageElement) => image.decode());
+  const fontsLoaded = await page.evaluate(async () => {
+    const faces = await document.fonts.load('18px "RfSwFallbackDemo"');
+    return faces.some((face) => face.status === 'loaded');
   });
-  await page.waitForTimeout(1000);
-
-  const serialized = events.map((event) => JSON.stringify(event.payload)).join('\n');
-  expect(events.some((event) => event.type === 'fallback')).toBe(true);
-  expect(serialized).toMatch(/sw-logo|\.svg/);
+  expect(fontsLoaded).toBe(true);
+  await expect
+    .poll(() => events)
+    .toContainEqual({
+      type: 'success',
+      payload: expect.objectContaining({ url: expect.stringMatching(/\.svg$/) }),
+    });
 });

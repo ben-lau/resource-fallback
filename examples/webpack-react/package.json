@@ -18,7 +18,7 @@
     "@babel/preset-env": "^7.26.0",
     "@babel/preset-react": "^7.26.0",
     "@babel/preset-typescript": "^7.26.0",
-    "@playwright/test": "^1.49.0",
+    "@playwright/test": "^1.65.2",
     "@resource-fallback/webpack-plugin": "workspace:*",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

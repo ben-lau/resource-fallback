@@ -11,8 +11,8 @@ Declared support, example dependencies, and CI coverage are separate. Verify fai
 
 | Combination              | Declaration or example dependency    | Continuous validation                                                            |
 | ------------------------ | ------------------------------------ | -------------------------------------------------------------------------------- |
-| Vite                     | Peer `>=4`; examples use Vite 7.x    | Vite + Vue production builds and Chromium E2E                                    |
-| Webpack                  | Peer `>=5`; examples use Webpack 5.x | Webpack + React production builds and Chromium E2E                               |
+| Vite                     | Peer `>=4`; examples use Vite 7.x    | Vite + Vue production builds and E2E tests on three browser engines              |
+| Webpack                  | Peer `>=5`; examples use Webpack 5.x | Webpack + React production builds and E2E tests on three browser engines         |
 | html-webpack-plugin      | Optional peer `>=4`                  | Example HTML injection; manual injection when absent                             |
 | SystemJS / plugin-legacy | Instantiate integration exists       | Scenarios covered by example tests, not every legacy target                      |
 | Workbox / other PWA      | No merged integration guarantee      | Design scope/routing first; see [SW operations](./sw-operations.md#existing-pwa) |
@@ -33,12 +33,13 @@ Packages declare support for Vite `>=4` and Node `>=18`. Regular CI runs unit te
 
 The runtime IIFE uses ES2019 syntax and preserves native dynamic `import()`. It also needs browser APIs such as `AbortController`. The SystemJS adapter does not automatically transpile the runtime to legacy syntax; SystemJS integration does not imply support for IE or every older browser.
 
-| Environment               | Current status                                                                |
-| ------------------------- | ----------------------------------------------------------------------------- |
-| Chromium                  | Continuous browser E2E engine for examples                                    |
-| Firefox / WebKit / Safari | Not currently in the CI browser matrix; verify target versions before release |
-| Hybrid SW                 | Requires browser support, a secure context, and a controlled page             |
-| Vite dev                  | Disabled by default; full dynamic-import recovery is outside coverage         |
-| Worker / SSR              | Page runtime skips installation outside the browser                           |
+| Environment                 | Current status                                                         |
+| --------------------------- | ---------------------------------------------------------------------- |
+| Chromium / WebKit / Firefox | Playwright CI verifies entry, lazy chunk, and SW subresource recovery  |
+| Hybrid SW                   | Requires browser support, a secure context, and a controlled page      |
+| Vite dev                    | Disabled by default. Full dynamic-import recovery is outside coverage. |
+| Worker / SSR                | Page runtime skips installation outside the browser                    |
+
+The Vite example verifies Service Worker upgrades and per-tab version isolation on all three engines. Chromium also exercises recovery after forcibly stopping the worker. Verify Safari and WebView behavior in your target versions.
 
 Use [Coverage](./coverage.md) and [release acceptance](./deployment.md#verification) to test entry, lazy JS/CSS, and the required SW resources separately.
