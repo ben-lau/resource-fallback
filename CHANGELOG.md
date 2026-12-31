@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 Packages (`@resource-fallback/core`, `@resource-fallback/vite-plugin`, `@resource-fallback/webpack-plugin`) are released with the same version number.
 
+## [0.5.0](https://github.com/ben-lau/resource-fallback/compare/v0.4.0...v0.5.0) (2026-12-31)
+
+
+### Features
+
+* **docs:** connect bilingual guides with interactive recovery labs and a new fallback mark ([471472b](https://github.com/ben-lau/resource-fallback/commit/471472ba786903b4d5f465dcffe7a2618114fa56))
+
+
+### Bug Fixes
+
+* **docs:** finish Tide playback on slow displays and verify same-origin CSS recovery ([7f094bc](https://github.com/ben-lau/resource-fallback/commit/7f094bcca298e1f7faab2d671300d63a32f35681))
+* **docs:** keep table labels, types and code intact across both locales ([ae5766d](https://github.com/ben-lau/resource-fallback/commit/ae5766d5166a5f85eb895c3c90cf580f54af81bf))
+* **docs:** keep the spine crease off the raised page during turns ([6896b1d](https://github.com/ben-lau/resource-fallback/commit/6896b1df2f00a42702cb4350acb3485e12ecb306))
+* **docs:** restore bilingual section indexes and resolve directory URLs in preview ([6b6ce0a](https://github.com/ben-lau/resource-fallback/commit/6b6ce0a69633be628dff3e15906c2982eb7a1877))
+
 ## [0.4.0](https://github.com/ben-lau/resource-fallback/compare/v0.3.3...v0.4.0) (2026-12-13)
 
 
