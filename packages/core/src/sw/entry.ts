@@ -158,11 +158,12 @@ async function persist(clientId: string, data: SwMessage): Promise<void> {
   await cleanupOldFallbackCaches(caches, deployed.manifest, scope, versions);
 }
 
-function postUpgrade(worker: ServiceWorker, port?: MessagePort): void {
+function postUpgrade(worker: ServiceWorker, port?: MessagePort): boolean {
   try {
     worker.postMessage(UPGRADE, port ? [port] : []);
+    return true;
   } catch {
-    // A concurrent update can make the other worker redundant.
+    return false;
   }
 }
 
@@ -182,7 +183,10 @@ sw.addEventListener('install', (event) => {
       port1.onmessage = ({ data }) => {
         if (data === UPGRADE) sw.skipWaiting().then(finish, finish);
       };
-      postUpgrade(active, port2);
+      if (!postUpgrade(active, port2)) {
+        port2.close();
+        finish();
+      }
     }),
   );
 });
@@ -197,8 +201,10 @@ sw.addEventListener('message', (event) => {
   const data = ev.data;
   if (data === UPGRADE) {
     const port = ev.ports[0];
-    if (port) port.postMessage(UPGRADE);
-    else if (client) {
+    if (port) {
+      port.postMessage(UPGRADE);
+      port.close();
+    } else if (client) {
       // Keep the string-only handshake used by v0.3.2.
       const { active, installing, waiting } = registration;
       if (client === active) ev.waitUntil(sw.skipWaiting());
