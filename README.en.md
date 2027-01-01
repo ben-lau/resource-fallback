@@ -444,7 +444,7 @@ This project uses [release-please](https://github.com/googleapis/release-please)
 3. Merge the Release PR when ready → automatically creates GitHub Release + git tag
 4. Install the three candidate `.tgz` files in clean consumer projects, then publish those same files to npm once the builds and browser fallback checks pass.
 
-The manual `Publish` workflow uses the same checks. See [CONTRIBUTING.md](./CONTRIBUTING.md#发布流程) for the release process.
+To retry publishing, run `Release Please` manually on the release tag. Publishing uses the same checks. See [CONTRIBUTING.md](./CONTRIBUTING.md#发布流程).
 
 ### Testing preview packages
 

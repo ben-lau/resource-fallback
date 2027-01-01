@@ -444,7 +444,7 @@ pnpm --filter @resource-fallback-example/webpack-react test:e2e
 3. 想要发版时，合并该 Release PR → 自动创建 GitHub Release + git tag
 4. 用独立项目安装三个候选 `.tgz`，通过构建和浏览器回退验收后，将同一批包发布到 npm
 
-手动补发走 GitHub Actions 的 `Publish`，同样需要通过验收。详情见 [CONTRIBUTING.md](./CONTRIBUTING.md#发布流程)。
+需要补发时，在对应的发布 tag 上手动运行 `Release Please`。通过同一套验收后发布。详情见 [CONTRIBUTING.md](./CONTRIBUTING.md#发布流程)。
 
 ### 测试预览包
 
